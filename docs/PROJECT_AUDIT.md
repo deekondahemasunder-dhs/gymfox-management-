@@ -1,0 +1,37 @@
+# GYMFOX Phase 9 project audit
+
+- **Project** · GYMFOX, MERU Technologies
+- **Reviewed branch** · `feat/phase-9-production-readiness`
+- **Baseline** · `ac3abd4c701a3bd78679d38d822887987874f7a5` (verified as GitHub `main` at audit time) plus existing, uncommitted local tenant, billing, and attendance changes. The working tree includes drafts `0010`–`0013`. The GitHub comparison does not establish what is deployed.
+
+## Decision
+
+Hold a broad production launch. Prioritize verification of the real database and payment boundaries, member activation and password recovery, and safe release navigation. The printed QR and newer payment paths can enter a tightly scoped pilot after their individual release gates pass. The goals of 5,000 paying gyms, 1 million members, and 500,000 daily attendance records are capacity targets.
+
+## Current architecture
+
+- **Web** uses Next.js 16 App Router, TypeScript, React, Tailwind, and the existing GYMFOX design primitives. `src/proxy.ts` refreshes Supabase cookies and guards route prefixes. Server Components read data and Server Actions provide most web mutations. The repository has a PWA manifest and icons. The audited tree has no offline service-worker flow or React Native app. [App routes](../src/app) · [Request proxy](../src/proxy.ts)
+- **Data and identity** use Supabase Auth, PostgREST, PostgreSQL RPCs, RLS, and private Storage. Most reads and mutations use the authenticated client's scope. Server-only privileged calls cover verified payment events, attendance entry, and legacy audit writes. The app selects one deterministic active gym membership for workspace reads and writes. A supported switcher is missing. [Session resolution](../src/lib/auth/session.ts) · [Supabase clients](../src/lib/supabase)
+- **Domain logic** spans Server Actions and database functions. Onboarding, enrollment, settlement, and current attendance drafts place their key writes in transactions. Other flows still do separate calls or pass table rows directly to the UI. Realtime attendance sends small private refresh signals with a polling fallback. [Modules](../src/modules) · [Ordered migrations](../supabase/migrations)
+- **Existing HTTP surface** comprises payment webhooks, attendance check-in and poster downloads, health, and auth callback. Check-in already supports a native Bearer token. Other app workflows need a versioned mobile contract before React Native and Expo apps consume them. The selected deployment platform remains Vercel with the existing Supabase project. [Route handlers](../src/app/api) · [Mobile architecture](MOBILE_API_ARCHITECTURE.md)
+
+## Findings and release impact
+
+| ID | Priority | Evidence and impact |
+| --- | --- | --- |
+| A1 | P0 | `combined_setup.sql` ends at `0008`. Current web paths depend on later SQL for enrollment, payment settlement, QR writes, and history. Unknown applied schema/grants can make the same build behave differently across environments. Several `0010` references are deliberately `NOT VALID`, and `0012` adds uniqueness with legacy-data prerequisites. [Migration register](SCALABILITY_ARCHITECTURE.md) |
+| A2 | P0 | Link a member identity and create an active `gym_users` member role before onboarding people into attendance. `enroll_gym_member` creates a roster row and subscription, while the app has no supported invite, claim, or safe account-linking flow. Password reset sends mail and exchanges the callback code, but lacks a set-new-password screen. [Member actions](../src/modules/members/actions.ts) · [Auth actions](../src/modules/auth/actions.ts) · [Callback](../src/app/auth/callback/route.ts) |
+| A3 | P0 | The invoice form captures a name as text. The optional member UUID is not bound to a member lookup in that form, and subscription renewal is not part of payment settlement. A paid invoice can exist without an entitlement renewal or usable member history association. [Payment UI](../src/modules/billing/components/payments-manager.tsx) · [Billing actions](../src/modules/billing/actions.ts) |
+| A4 | P0 | Atomic manual and Stripe settlement exists in `0011`, but release evidence is missing for duplicate delivery, parallel manual and online operations, changed or late provider state, and historical balances. Review exceptions have no operator screen or refund/dispute lifecycle. [Security audit](SECURITY_AUDIT.md) |
+| A5 | P0 for financial KPIs, P1 for wider dashboards | The dashboard loads member, subscription, invoice, payment, and enquiry rows and reduces or filters them in JavaScript. Data API caps can understate metrics. Several queries discard errors and render zeroes or empty lists. Due and expiry windows still use UTC dates. Today’s attendance is separately computed server-side by gym timezone. [Dashboard queries](../src/modules/dashboard/queries.ts) |
+| A6 | P1 | Reports, inventory, branches, workouts, WhatsApp, and assistant screens are intentionally preview-only in the current tree, but navigation still exposes those destinations. Explore opens an empty live directory. The `/app/*` fixture shell returns 404 for configured members after auth. The supported live member entry is `/check-in` and `/check-in/history`. [Status and route gaps](MODULE_STATUS.md) |
+| A7 | P1 | Members, invoice lists, and CRM generally show up to 100 rows with no cursor. The Members page independently fetches subscription and invoice rows for the gym to assemble its 100-member view. Search, display labels, and totals can therefore be incomplete. Attendance history already uses bounded ranges and a composite cursor. [Members page](../src/app/(dashboard)/members/page.tsx) · [Attendance history](../src/modules/attendance/history.ts) |
+| A8 | P1 | Stock adjustment reads, updates, and records movement separately, then returns success without checking both write results. Several scoped update actions check the error without checking the affected-row count. A stale row or an RLS-filtered update can look successful. [Inventory actions](../src/modules/inventory/actions.ts) · [CRM actions](../src/modules/crm/actions.ts) · [Plan actions](../src/modules/plans/actions.ts) |
+| A9 | P1 | `/api/health` reports liveness only. No tracked CI release gate, staging evidence bundle, automated reconciliation, notification worker, or tested recovery procedure was found. [Health route](../src/app/api/health/route.ts) · [Release gates](PRODUCTION_READINESS.md) |
+| A10 | P2 | The mobile dashboard banner uses an unscoped `localStorage` key, so an image can carry between gym sessions on a device. Theme and sidebar persistence are browser preferences. Custom branding should be gym-owned configuration. [Mobile dashboard](../src/modules/dashboard/components/mobile-super-dashboard.tsx) |
+
+## Scope and evidence
+
+Reviewed `AGENTS.md`, the README, product and engineering docs, route definitions, shared UI, Server Actions, all ordered migrations, the combined setup file, and test definitions. Findings distinguish implemented paths, preview behavior, and controls present only in unapplied migration files. The audited app stays within Next.js, the existing Supabase services, and Vercel. Future mobile remains React Native and Expo, with FCM for optional push and staff-initiated WhatsApp shortcuts.
+
+Use [Module status](MODULE_STATUS.md) for completion, [Security audit](SECURITY_AUDIT.md) for the trust boundaries, [Scalability architecture](SCALABILITY_ARCHITECTURE.md) for data changes, and [Production readiness](PRODUCTION_READINESS.md) for test results and founder decisions.
