@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatCurrency } from "@/lib/utils";
@@ -80,72 +81,77 @@ export function BranchesManager({
             Manage physical studio locations, branch codes, and scoped performance
           </p>
         </div>
-        <Button onClick={() => setShowForm((s) => !s)} className="gap-1.5">
+        <Button onClick={() => setShowForm(true)} className="gap-1.5">
           <Plus className="h-4 w-4" />
-          {showForm ? "Close Form" : "Add Branch"}
+          Add Branch
         </Button>
       </div>
 
-      {showForm ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Open New Branch</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={handleSubmit(onCreate)}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2"
-              noValidate
+      <Dialog
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title="Open New Branch"
+        description="Add a physical studio location with its branch code and contact info."
+      >
+        <form
+          onSubmit={handleSubmit(onCreate)}
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+          noValidate
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="br-name">Branch Name</Label>
+            <Input
+              id="br-name"
+              placeholder="HSR Layout Studio"
+              {...register("name")}
+            />
+            {errors.name ? (
+              <p className="text-xs text-red-600">{errors.name.message}</p>
+            ) : null}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="br-code">Branch Code</Label>
+            <Input
+              id="br-code"
+              placeholder="BLR-HSR"
+              {...register("code")}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="br-city">City</Label>
+            <Input id="br-city" placeholder="Bengaluru" {...register("city")} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="br-phone">Phone</Label>
+            <Input
+              id="br-phone"
+              type="tel"
+              placeholder="+91 98450 33221"
+              {...register("phone")}
+            />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="br-addr">Address</Label>
+            <Input
+              id="br-addr"
+              placeholder="27th Main Road, Sector 1"
+              {...register("address")}
+            />
+          </div>
+          <div className="flex justify-end gap-2 sm:col-span-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowForm(false)}
             >
-              <div className="space-y-1.5">
-                <Label htmlFor="br-name">Branch Name</Label>
-                <Input
-                  id="br-name"
-                  placeholder="HSR Layout Studio"
-                  {...register("name")}
-                />
-                {errors.name ? (
-                  <p className="text-xs text-red-600">{errors.name.message}</p>
-                ) : null}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="br-code">Branch Code</Label>
-                <Input
-                  id="br-code"
-                  placeholder="BLR-HSR"
-                  {...register("code")}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="br-city">City</Label>
-                <Input id="br-city" placeholder="Bengaluru" {...register("city")} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="br-phone">Phone</Label>
-                <Input
-                  id="br-phone"
-                  type="tel"
-                  placeholder="+91 98450 33221"
-                  {...register("phone")}
-                />
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="br-addr">Address</Label>
-                <Input
-                  id="br-addr"
-                  placeholder="27th Main Road, Sector 1"
-                  {...register("address")}
-                />
-              </div>
-              <div className="flex justify-end gap-2 sm:col-span-2">
-                <Button type="submit" disabled={isPending}>
-                  Create Branch
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      ) : null}
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isPending}>
+              Create Branch
+            </Button>
+          </div>
+        </form>
+      </Dialog>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {branches.map((br) => (
@@ -170,7 +176,7 @@ export function BranchesManager({
               </Badge>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-1.5 text-xs text-slate-600">
+              <div className="space-y-1.5 text-xs text-muted-foreground">
                 <p className="flex items-center gap-2">
                   <MapPin className="h-3.5 w-3.5 text-primary" />
                   {br.address}, {br.city}
@@ -191,7 +197,7 @@ export function BranchesManager({
                 </div>
                 <div>
                   <p className="text-muted-foreground">This Month Revenue</p>
-                  <p className="mt-0.5 text-sm font-bold tabular-nums text-emerald-700">
+                  <p className="mt-0.5 text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
                     {formatCurrency(br.monthlyRevenue, currency)}
                   </p>
                 </div>

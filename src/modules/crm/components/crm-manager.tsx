@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/feedback/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -115,77 +116,82 @@ export function CrmManager({
             Capture walk-in, referral, and marketplace leads through conversion
           </p>
         </div>
-        <Button onClick={() => setShowForm((s) => !s)} className="gap-1.5">
+        <Button onClick={() => setShowForm(true)} className="gap-1.5">
           <Plus className="h-4 w-4" />
-          {showForm ? "Close Form" : "Add Enquiry"}
+          Add Enquiry
         </Button>
       </div>
 
-      {showForm ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Log New Lead</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={handleSubmit(onCreate)}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2"
-              noValidate
+      <Dialog
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title="Log New Lead"
+        description="Capture a walk-in, phone, or referral enquiry into your pipeline."
+      >
+        <form
+          onSubmit={handleSubmit(onCreate)}
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+          noValidate
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="enq-name">Full Name</Label>
+            <Input
+              id="enq-name"
+              placeholder="Rohan Sharma"
+              {...register("fullName")}
+            />
+            {errors.fullName ? (
+              <p className="text-xs text-red-600">{errors.fullName.message}</p>
+            ) : null}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="enq-phone">Phone</Label>
+            <Input
+              id="enq-phone"
+              type="tel"
+              placeholder="+91 98765 11223"
+              {...register("phone")}
+            />
+            {errors.phone ? (
+              <p className="text-xs text-red-600">{errors.phone.message}</p>
+            ) : null}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="enq-source">Lead Source</Label>
+            <select
+              id="enq-source"
+              className="flex h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground"
+              {...register("source")}
             >
-              <div className="space-y-1.5">
-                <Label htmlFor="enq-name">Full Name</Label>
-                <Input
-                  id="enq-name"
-                  placeholder="Rohan Sharma"
-                  {...register("fullName")}
-                />
-                {errors.fullName ? (
-                  <p className="text-xs text-red-600">{errors.fullName.message}</p>
-                ) : null}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="enq-phone">Phone</Label>
-                <Input
-                  id="enq-phone"
-                  type="tel"
-                  placeholder="+91 98765 11223"
-                  {...register("phone")}
-                />
-                {errors.phone ? (
-                  <p className="text-xs text-red-600">{errors.phone.message}</p>
-                ) : null}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="enq-source">Lead Source</Label>
-                <select
-                  id="enq-source"
-                  className="flex h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm"
-                  {...register("source")}
-                >
-                  <option value="walk_in">Walk-In</option>
-                  <option value="phone">Phone Call</option>
-                  <option value="instagram">Instagram</option>
-                  <option value="referral">Referral</option>
-                  <option value="marketplace">GYMFOX Marketplace</option>
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="enq-notes">Notes</Label>
-                <Input
-                  id="enq-notes"
-                  placeholder="Interested in morning PT slot"
-                  {...register("notes")}
-                />
-              </div>
-              <div className="flex justify-end gap-2 sm:col-span-2">
-                <Button type="submit" disabled={isPending}>
-                  Save Enquiry
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      ) : null}
+              <option value="walk_in">Walk-In</option>
+              <option value="phone">Phone Call</option>
+              <option value="instagram">Instagram</option>
+              <option value="referral">Referral</option>
+              <option value="marketplace">GYMFOX Marketplace</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="enq-notes">Notes</Label>
+            <Input
+              id="enq-notes"
+              placeholder="Interested in morning PT slot"
+              {...register("notes")}
+            />
+          </div>
+          <div className="flex justify-end gap-2 sm:col-span-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowForm(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isPending}>
+              Save Enquiry
+            </Button>
+          </div>
+        </form>
+      </Dialog>
 
       {/* Stage Filter Pills */}
       <div className="flex flex-wrap gap-1.5">
@@ -204,10 +210,10 @@ export function CrmManager({
             key={stage}
             type="button"
             onClick={() => setStageFilter(stage)}
-            className={`rounded-full px-3 py-1.5 text-xs font-medium capitalize cursor-pointer ${
+            className={`min-h-9 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium capitalize ${
               stageFilter === stage
                 ? "bg-secondary text-white"
-                : "border border-border bg-surface text-slate-600 hover:bg-surface-muted"
+                : "border border-border bg-surface text-muted-foreground hover:bg-surface-muted hover:text-foreground"
             }`}
           >
             {stage.replace("_", " ")}
@@ -240,7 +246,7 @@ export function CrmManager({
                   </Badge>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <p className="min-h-8 text-xs text-slate-600">
+                  <p className="min-h-8 text-xs text-muted-foreground">
                     {enq.notes || "No follow-up notes added yet."}
                   </p>
                   <div className="flex items-center justify-between border-t border-border pt-3">

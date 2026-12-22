@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/feedback/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -110,13 +111,9 @@ export function FitnessPlansManager({
             Build reusable training splits and macro-targeted nutrition templates
           </p>
         </div>
-        <Button onClick={() => setShowForm((s) => !s)} className="gap-1.5">
+        <Button onClick={() => setShowForm(true)} className="gap-1.5">
           <Plus className="h-4 w-4" />
-          {showForm
-            ? "Close Form"
-            : tab === "workouts"
-              ? "New Workout Plan"
-              : "New Diet Plan"}
+          {tab === "workouts" ? "New Workout Plan" : "New Diet Plan"}
         </Button>
       </div>
 
@@ -128,10 +125,10 @@ export function FitnessPlansManager({
             setTab("workouts");
             setShowForm(false);
           }}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium cursor-pointer ${
+          className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${
             tab === "workouts"
               ? "bg-secondary text-white"
-              : "border border-border bg-surface text-slate-600 hover:bg-surface-muted"
+              : "border border-border bg-surface text-muted-foreground hover:bg-surface-muted hover:text-foreground"
           }`}
         >
           <Dumbbell className="h-4 w-4" />
@@ -143,10 +140,10 @@ export function FitnessPlansManager({
             setTab("diets");
             setShowForm(false);
           }}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium cursor-pointer ${
+          className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${
             tab === "diets"
               ? "bg-secondary text-white"
-              : "border border-border bg-surface text-slate-600 hover:bg-surface-muted"
+              : "border border-border bg-surface text-muted-foreground hover:bg-surface-muted hover:text-foreground"
           }`}
         >
           <Apple className="h-4 w-4" />
@@ -154,115 +151,126 @@ export function FitnessPlansManager({
         </button>
       </div>
 
-      {showForm && tab === "workouts" ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Create Workout Template</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={workoutForm.handleSubmit(onCreateWorkout)}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2"
-              noValidate
-            >
-              <div className="space-y-1.5">
-                <Label htmlFor="wp-title">Plan Title</Label>
-                <Input
-                  id="wp-title"
-                  placeholder="Push Pull Legs — 6 Day"
-                  {...workoutForm.register("title")}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="wp-goal">Goal</Label>
-                <Input id="wp-goal" {...workoutForm.register("goal")} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="wp-diff">Difficulty</Label>
-                <select
-                  id="wp-diff"
-                  className="flex h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm"
-                  {...workoutForm.register("difficulty")}
-                >
-                  <option value="Beginner">Beginner</option>
-                  <option value="Intermediate">Intermediate</option>
-                  <option value="Advanced">Advanced</option>
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="wp-split">Primary Focus</Label>
-                <Input id="wp-split" {...workoutForm.register("focusSplit")} />
-              </div>
-              <div className="flex justify-end gap-2 sm:col-span-2">
-                <Button type="submit" disabled={isPending}>
-                  Save Workout Plan
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {showForm && tab === "diets" ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Create Diet Template</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={dietForm.handleSubmit(onCreateDiet)}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-              noValidate
-            >
-              <div className="space-y-1.5 sm:col-span-2 lg:col-span-4">
-                <Label htmlFor="dp-title">Diet Plan Title</Label>
-                <Input
-                  id="dp-title"
-                  placeholder="Lean Recomp 2200 kcal"
-                  {...dietForm.register("title")}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="dp-cal">Calories (kcal)</Label>
-                <Input
-                  id="dp-cal"
-                  type="number"
-                  {...dietForm.register("caloriesTarget", { valueAsNumber: true })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="dp-pro">Protein (g)</Label>
-                <Input
-                  id="dp-pro"
-                  type="number"
-                  {...dietForm.register("proteinGrams", { valueAsNumber: true })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="dp-carbs">Carbs (g)</Label>
-                <Input
-                  id="dp-carbs"
-                  type="number"
-                  {...dietForm.register("carbsGrams", { valueAsNumber: true })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="dp-fats">Fats (g)</Label>
-                <Input
-                  id="dp-fats"
-                  type="number"
-                  {...dietForm.register("fatsGrams", { valueAsNumber: true })}
-                />
-              </div>
-              <div className="flex justify-end sm:col-span-2 lg:col-span-4">
-                <Button type="submit" disabled={isPending}>
-                  Save Diet Plan
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      ) : null}
+      <Dialog
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title={
+          tab === "workouts" ? "Create Workout Template" : "Create Diet Template"
+        }
+        description={
+          tab === "workouts"
+            ? "Define a reusable training split for your members."
+            : "Set daily calorie and macro targets."
+        }
+      >
+        {tab === "workouts" ? (
+          <form
+            onSubmit={workoutForm.handleSubmit(onCreateWorkout)}
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+            noValidate
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="wp-title">Plan Title</Label>
+              <Input
+                id="wp-title"
+                placeholder="Push Pull Legs — 6 Day"
+                {...workoutForm.register("title")}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="wp-goal">Goal</Label>
+              <Input id="wp-goal" {...workoutForm.register("goal")} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="wp-diff">Difficulty</Label>
+              <select
+                id="wp-diff"
+                className="flex h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground"
+                {...workoutForm.register("difficulty")}
+              >
+                <option value="Beginner">Beginner</option>
+                <option value="Intermediate">Intermediate</option>
+                <option value="Advanced">Advanced</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="wp-split">Primary Focus</Label>
+              <Input id="wp-split" {...workoutForm.register("focusSplit")} />
+            </div>
+            <div className="flex justify-end gap-2 sm:col-span-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowForm(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isPending}>
+                Save Workout Plan
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <form
+            onSubmit={dietForm.handleSubmit(onCreateDiet)}
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+            noValidate
+          >
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="dp-title">Diet Plan Title</Label>
+              <Input
+                id="dp-title"
+                placeholder="Lean Recomp 2200 kcal"
+                {...dietForm.register("title")}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="dp-cal">Calories (kcal)</Label>
+              <Input
+                id="dp-cal"
+                type="number"
+                {...dietForm.register("caloriesTarget", { valueAsNumber: true })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="dp-pro">Protein (g)</Label>
+              <Input
+                id="dp-pro"
+                type="number"
+                {...dietForm.register("proteinGrams", { valueAsNumber: true })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="dp-carbs">Carbs (g)</Label>
+              <Input
+                id="dp-carbs"
+                type="number"
+                {...dietForm.register("carbsGrams", { valueAsNumber: true })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="dp-fats">Fats (g)</Label>
+              <Input
+                id="dp-fats"
+                type="number"
+                {...dietForm.register("fatsGrams", { valueAsNumber: true })}
+              />
+            </div>
+            <div className="flex justify-end gap-2 sm:col-span-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowForm(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isPending}>
+                Save Diet Plan
+              </Button>
+            </div>
+          </form>
+        )}
+      </Dialog>
 
       {tab === "workouts" ? (
         workouts.length === 0 ? (

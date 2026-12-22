@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/feedback/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatCurrency } from "@/lib/utils";
@@ -99,9 +100,9 @@ export function PlansManager({
             Configure durations, pricing, and freeze allowances
           </p>
         </div>
-        <Button onClick={() => setShowForm((s) => !s)} className="gap-1.5">
+        <Button onClick={() => setShowForm(true)} className="gap-1.5">
           <Plus className="h-4 w-4" />
-          {showForm ? "Close Form" : "Create Plan"}
+          Create Plan
         </Button>
       </div>
 
@@ -114,89 +115,87 @@ export function PlansManager({
         </div>
       ) : null}
 
-      {showForm ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>New Membership Plan</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={handleSubmit(onCreate)}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2"
-              noValidate
+      <Dialog
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title="New Membership Plan"
+        description="Configure validity duration, pricing, and freeze allowance."
+      >
+        <form
+          onSubmit={handleSubmit(onCreate)}
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+          noValidate
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="plan-name">Plan Name</Label>
+            <Input
+              id="plan-name"
+              placeholder="Pro Quarterly"
+              {...register("name")}
+            />
+            {errors.name ? (
+              <p className="text-xs text-red-600">{errors.name.message}</p>
+            ) : null}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="plan-duration">Duration (Days)</Label>
+            <Input
+              id="plan-duration"
+              type="number"
+              {...register("durationDays", { valueAsNumber: true })}
+            />
+            {errors.durationDays ? (
+              <p className="text-xs text-red-600">
+                {errors.durationDays.message}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="plan-price">Price ({currency})</Label>
+            <Input
+              id="plan-price"
+              type="number"
+              {...register("price", { valueAsNumber: true })}
+            />
+            {errors.price ? (
+              <p className="text-xs text-red-600">{errors.price.message}</p>
+            ) : null}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="plan-freeze">Freeze Allowance (Days)</Label>
+            <Input
+              id="plan-freeze"
+              type="number"
+              {...register("freezeDaysAllowed", { valueAsNumber: true })}
+            />
+          </div>
+
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="plan-desc">Description (Optional)</Label>
+            <Input
+              id="plan-desc"
+              placeholder="Includes locker access and group classes"
+              {...register("description")}
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 sm:col-span-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowForm(false)}
             >
-              <div className="space-y-1.5">
-                <Label htmlFor="plan-name">Plan Name</Label>
-                <Input
-                  id="plan-name"
-                  placeholder="Pro Quarterly"
-                  {...register("name")}
-                />
-                {errors.name ? (
-                  <p className="text-xs text-red-600">{errors.name.message}</p>
-                ) : null}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="plan-duration">Duration (Days)</Label>
-                <Input
-                  id="plan-duration"
-                  type="number"
-                  {...register("durationDays", { valueAsNumber: true })}
-                />
-                {errors.durationDays ? (
-                  <p className="text-xs text-red-600">
-                    {errors.durationDays.message}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="plan-price">Price ({currency})</Label>
-                <Input
-                  id="plan-price"
-                  type="number"
-                  {...register("price", { valueAsNumber: true })}
-                />
-                {errors.price ? (
-                  <p className="text-xs text-red-600">{errors.price.message}</p>
-                ) : null}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="plan-freeze">Freeze Allowance (Days)</Label>
-                <Input
-                  id="plan-freeze"
-                  type="number"
-                  {...register("freezeDaysAllowed", { valueAsNumber: true })}
-                />
-              </div>
-
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="plan-desc">Description (Optional)</Label>
-                <Input
-                  id="plan-desc"
-                  placeholder="Includes locker access and group classes"
-                  {...register("description")}
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 sm:col-span-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowForm(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isPending}>
-                  {isPending ? "Saving..." : "Save Plan"}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      ) : null}
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isPending}>
+              {isPending ? "Saving..." : "Save Plan"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
 
       {plans.length === 0 ? (
         <EmptyState
@@ -224,7 +223,7 @@ export function PlansManager({
                 <p className="min-h-8 text-xs text-muted-foreground">
                   {plan.description || "Standard gym floor & equipment access"}
                 </p>
-                <div className="space-y-1.5 border-t border-border pt-3 text-xs text-slate-600">
+                <div className="space-y-1.5 border-t border-border pt-3 text-xs text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <Calendar className="h-3.5 w-3.5 text-primary" />
                     <span>{plan.durationDays} days validity</span>
@@ -236,7 +235,6 @@ export function PlansManager({
                 </div>
                 <Button
                   variant="outline"
-                  size="sm"
                   className="w-full"
                   disabled={isPending}
                   onClick={() => onToggle(plan)}

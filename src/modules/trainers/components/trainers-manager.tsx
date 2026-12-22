@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/feedback/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createTrainerAction } from "@/modules/trainers/actions";
@@ -82,9 +83,9 @@ export function TrainersManager({
             Manage coaches, specializations, member assignments, and PT payouts
           </p>
         </div>
-        <Button onClick={() => setShowForm((s) => !s)} className="gap-1.5">
+        <Button onClick={() => setShowForm(true)} className="gap-1.5">
           <Plus className="h-4 w-4" />
-          {showForm ? "Close Form" : "Add Trainer"}
+          Add Trainer
         </Button>
       </div>
 
@@ -97,72 +98,70 @@ export function TrainersManager({
         </div>
       ) : null}
 
-      {showForm ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Add Personal Trainer</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={handleSubmit(onCreate)}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2"
-              noValidate
+      <Dialog
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title="Add Personal Trainer"
+        description="Register a coach with specializations and PT commission rate."
+      >
+        <form
+          onSubmit={handleSubmit(onCreate)}
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+          noValidate
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="tr-name">Full Name</Label>
+            <Input
+              id="tr-name"
+              placeholder="Arjun Verma"
+              {...register("fullName")}
+            />
+            {errors.fullName ? (
+              <p className="text-xs text-red-600">{errors.fullName.message}</p>
+            ) : null}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="tr-phone">Phone</Label>
+            <Input
+              id="tr-phone"
+              type="tel"
+              placeholder="+91 98450 99887"
+              {...register("phone")}
+            />
+            {errors.phone ? (
+              <p className="text-xs text-red-600">{errors.phone.message}</p>
+            ) : null}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="tr-specs">Specializations (comma separated)</Label>
+            <Input id="tr-specs" {...register("specializations")} />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="tr-comm">Commission Rate (%)</Label>
+            <Input
+              id="tr-comm"
+              type="number"
+              {...register("commissionRate", { valueAsNumber: true })}
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 sm:col-span-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowForm(false)}
             >
-              <div className="space-y-1.5">
-                <Label htmlFor="tr-name">Full Name</Label>
-                <Input
-                  id="tr-name"
-                  placeholder="Arjun Verma"
-                  {...register("fullName")}
-                />
-                {errors.fullName ? (
-                  <p className="text-xs text-red-600">{errors.fullName.message}</p>
-                ) : null}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="tr-phone">Phone</Label>
-                <Input
-                  id="tr-phone"
-                  type="tel"
-                  placeholder="+91 98450 99887"
-                  {...register("phone")}
-                />
-                {errors.phone ? (
-                  <p className="text-xs text-red-600">{errors.phone.message}</p>
-                ) : null}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="tr-specs">Specializations (comma separated)</Label>
-                <Input id="tr-specs" {...register("specializations")} />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="tr-comm">Commission Rate (%)</Label>
-                <Input
-                  id="tr-comm"
-                  type="number"
-                  {...register("commissionRate", { valueAsNumber: true })}
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 sm:col-span-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowForm(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isPending}>
-                  {isPending ? "Saving..." : "Save Trainer"}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      ) : null}
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isPending}>
+              {isPending ? "Saving..." : "Save Trainer"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
 
       {trainers.length === 0 ? (
         <EmptyState
