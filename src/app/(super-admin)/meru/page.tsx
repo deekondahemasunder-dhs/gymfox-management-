@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { LoadingSkeleton } from "@/components/feedback/states";
 import { isSupabaseConfigured, requireAuth } from "@/lib/auth/session";
 import { MeruConsole } from "@/modules/super-admin/components/meru-console";
 import type { TenantOverviewRecord } from "@/modules/super-admin/schemas";
@@ -39,7 +41,7 @@ const PREVIEW_TENANTS: TenantOverviewRecord[] = [
   },
 ];
 
-export default async function MeruSuperAdminPage() {
+async function MeruAuthGate() {
   if (isSupabaseConfigured()) {
     const ctx = await requireAuth();
     if (!ctx.isSuperAdmin) {
@@ -52,5 +54,20 @@ export default async function MeruSuperAdminPage() {
       initialTenants={PREVIEW_TENANTS}
       isDemoMode={!isSupabaseConfigured()}
     />
+  );
+}
+
+export default function MeruSuperAdminPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-background p-6">
+          <LoadingSkeleton className="h-16 w-full mb-6" />
+          <LoadingSkeleton className="h-64 w-full" />
+        </div>
+      }
+    >
+      <MeruAuthGate />
+    </Suspense>
   );
 }
