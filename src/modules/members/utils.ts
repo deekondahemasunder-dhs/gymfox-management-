@@ -29,7 +29,16 @@ export function classifyMemberStatus(
 /** Build a formula-injection-safe CSV export string for member records. */
 export function exportMembersToCsv(members: MemberRecord[]): string {
   return buildSafeCsv(
-    ["Member Code", "Full Name", "Phone", "Email", "Plan", "Expiry Date", "Status"],
+    [
+      "Member Code",
+      "Full Name",
+      "Phone",
+      "Email",
+      "Plan",
+      "Expiry Date",
+      "Payment Status",
+      "Membership Status",
+    ],
     members.map((m) => [
       m.memberCode,
       m.fullName,
@@ -37,6 +46,7 @@ export function exportMembersToCsv(members: MemberRecord[]): string {
       m.email ?? "",
       m.planName,
       m.endDate,
+      m.paymentStatus,
       m.status,
     ]),
   );

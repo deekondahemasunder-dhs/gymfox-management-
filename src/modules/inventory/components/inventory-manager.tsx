@@ -7,9 +7,16 @@ import { useForm } from "react-hook-form";
 import { EmptyState } from "@/components/feedback/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  DataTable,
+  DataTableBody,
+  DataTableHead,
+  DataTableRow,
+} from "@/components/ui/table";
 import { formatCurrency } from "@/lib/utils";
 import {
   adjustStockAction,
@@ -104,19 +111,19 @@ export function InventoryManager({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
             Inventory Management
           </h1>
           <p className="text-sm text-muted-foreground">
             Track supplements, gear, POS sales, and low-stock alerts
           </p>
         </div>
-        <Button onClick={() => setShowForm((s) => !s)} className="gap-1.5">
+        <Button onClick={() => setShowForm(true)} className="gap-1.5">
           <Plus className="h-4 w-4" />
-          {showForm ? "Close Form" : "Add Product"}
+          Add Product
         </Button>
       </div>
 
@@ -130,77 +137,6 @@ export function InventoryManager({
         </div>
       ) : null}
 
-      {showForm ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Add Inventory Item</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={handleSubmit(onCreate)}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
-              noValidate
-            >
-              <div className="space-y-1.5">
-                <Label htmlFor="prod-sku">SKU</Label>
-                <Input
-                  id="prod-sku"
-                  placeholder="SUP-WHEY-1KG"
-                  {...register("sku")}
-                />
-                {errors.sku ? (
-                  <p className="text-xs text-red-600">{errors.sku.message}</p>
-                ) : null}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="prod-name">Product Name</Label>
-                <Input
-                  id="prod-name"
-                  placeholder="Whey Isolate 1kg"
-                  {...register("name")}
-                />
-                {errors.name ? (
-                  <p className="text-xs text-red-600">{errors.name.message}</p>
-                ) : null}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="prod-cat">Category</Label>
-                <Input id="prod-cat" {...register("category")} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="prod-price">Selling Price ({currency})</Label>
-                <Input
-                  id="prod-price"
-                  type="number"
-                  {...register("sellingPrice", { valueAsNumber: true })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="prod-qty">Initial Stock</Label>
-                <Input
-                  id="prod-qty"
-                  type="number"
-                  {...register("stockQty", { valueAsNumber: true })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="prod-thresh">Low Stock Alert At</Label>
-                <Input
-                  id="prod-thresh"
-                  type="number"
-                  {...register("lowStockThreshold", { valueAsNumber: true })}
-                />
-              </div>
-              <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-3">
-                <Button type="submit" disabled={isPending}>
-                  Save Product
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      ) : null}
-
       {products.length === 0 ? (
         <EmptyState
           title="No products in inventory"
@@ -209,10 +145,68 @@ export function InventoryManager({
           onAction={() => setShowForm(true)}
         />
       ) : (
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-surface-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <>
+          {/* Mobile Product Cards (< lg) */}
+          <div className="space-y-3 lg:hidden">
+            {products.map((p) => {
+              const low = isLowStock(p.stockQty, p.lowStockThreshold);
+              return (
+                <Card key={p.id} className="p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-tint text-primary">
+                        <Package className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-foreground">
+                          {p.name}
+                        </p>
+                        <p className="font-mono text-xs text-muted-foreground">
+                          {p.sku} • {p.category}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant={low ? "warning" : "success"} className="shrink-0">
+                      {p.stockQty} left
+                    </Badge>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
+                    <span className="text-base font-bold tabular-nums">
+                      {formatCurrency(p.sellingPrice, currency)}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={isPending || p.stockQty === 0}
+                        onClick={() => onAdjust(p, -1, "sale")}
+                        className="gap-1"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                        Sale
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={isPending}
+                        onClick={() => onAdjust(p, 5, "restock")}
+                        className="gap-1"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        +5
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+
+          {/* Desktop Data Table (>= lg) */}
+          <Card className="hidden overflow-hidden lg:block">
+            <DataTable>
+              <DataTableHead>
                 <tr>
                   <th className="px-4 py-3">Product</th>
                   <th className="px-4 py-3">Category</th>
@@ -220,12 +214,12 @@ export function InventoryManager({
                   <th className="px-4 py-3">Stock</th>
                   <th className="px-4 py-3 text-right">Quick POS / Restock</th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
+              </DataTableHead>
+              <DataTableBody>
                 {products.map((p) => {
                   const low = isLowStock(p.stockQty, p.lowStockThreshold);
                   return (
-                    <tr key={p.id} className="hover:bg-surface-muted/60">
+                    <DataTableRow key={p.id}>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
                           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-tint text-primary">
@@ -255,7 +249,7 @@ export function InventoryManager({
                             variant="outline"
                             disabled={isPending || p.stockQty === 0}
                             onClick={() => onAdjust(p, -1, "sale")}
-                            className="h-8 gap-1 px-2.5 text-xs"
+                            className="gap-1 text-xs"
                           >
                             <Minus className="h-3 w-3" />
                             Sale
@@ -265,21 +259,97 @@ export function InventoryManager({
                             variant="secondary"
                             disabled={isPending}
                             onClick={() => onAdjust(p, 5, "restock")}
-                            className="h-8 gap-1 px-2.5 text-xs"
+                            className="gap-1 text-xs"
                           >
                             <Plus className="h-3 w-3" />
                             +5
                           </Button>
                         </div>
                       </td>
-                    </tr>
+                    </DataTableRow>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+              </DataTableBody>
+            </DataTable>
+          </Card>
+        </>
       )}
+
+      {/* Add Inventory Dialog */}
+      <Dialog
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title="Add Inventory Item"
+        description="Add a supplement, gear, or beverage SKU"
+      >
+        <form onSubmit={handleSubmit(onCreate)} className="space-y-4" noValidate>
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="prod-sku">SKU</Label>
+              <Input
+                id="prod-sku"
+                placeholder="SUP-WHEY-1KG"
+                {...register("sku")}
+              />
+              {errors.sku ? (
+                <p className="text-xs text-red-600">{errors.sku.message}</p>
+              ) : null}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="prod-name">Product Name</Label>
+              <Input
+                id="prod-name"
+                placeholder="Whey Isolate 1kg"
+                {...register("name")}
+              />
+              {errors.name ? (
+                <p className="text-xs text-red-600">{errors.name.message}</p>
+              ) : null}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="prod-cat">Category</Label>
+              <Input id="prod-cat" {...register("category")} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="prod-price">Selling Price ({currency})</Label>
+              <Input
+                id="prod-price"
+                type="number"
+                {...register("sellingPrice", { valueAsNumber: true })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="prod-qty">Initial Stock</Label>
+              <Input
+                id="prod-qty"
+                type="number"
+                {...register("stockQty", { valueAsNumber: true })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="prod-thresh">Low Stock Alert At</Label>
+              <Input
+                id="prod-thresh"
+                type="number"
+                {...register("lowStockThreshold", { valueAsNumber: true })}
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowForm(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isPending}>
+              {isPending ? "Saving..." : "Save Product"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 }

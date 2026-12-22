@@ -52,7 +52,7 @@ export default function MemberWorkoutsPage() {
                 key={ex.id}
                 type="button"
                 onClick={() => toggleExercise(ex.id)}
-                className="flex w-full items-center justify-between py-3 text-left first:pt-0 last:pb-0 cursor-pointer"
+                className="flex min-h-11 w-full cursor-pointer items-center justify-between py-3 text-left first:pt-0 last:pb-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <div className="flex items-center gap-3">
                   {done ? (

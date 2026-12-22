@@ -17,7 +17,7 @@ export default function WelcomePage() {
         <GymFoxLogo variant="dark" />
         <Link
           href="/login"
-          className="text-sm font-medium text-slate-300 hover:text-white"
+          className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           Sign In
         </Link>
@@ -60,7 +60,7 @@ export default function WelcomePage() {
             <Button
               size="lg"
               variant="outline"
-              className="w-full border-white/20 bg-transparent text-white hover:bg-white/10"
+              className="w-full border-white/25 bg-white/5 text-white hover:bg-white/10"
             >
               Login
             </Button>

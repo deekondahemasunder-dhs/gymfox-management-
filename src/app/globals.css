@@ -1,20 +1,36 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  /* Core Surfaces */
   --background: #F1F5F9;
-  --foreground: #0F172A;
+  --foreground: #0B1220;
   --surface: #FFFFFF;
   --surface-muted: #F8FAFC;
+  --surface-subtle: #E2E8F0;
+
+  /* Brand & Accessible Primary */
   --primary: #FF6A00;
-  --primary-hover: #E55F00;
-  --primary-foreground: #FFFFFF;
+  --primary-hover: #E85E00;
+  --primary-foreground: #0B1220;
   --primary-tint: #FFF3EB;
+
+  /* Secondary / Sidebar */
   --secondary: #0B1220;
   --secondary-elevated: #162033;
-  --secondary-foreground: #FFFFFF;
+  --secondary-foreground: #F8FAFC;
+
+  /* Typography & Borders */
   --muted-foreground: #475569;
   --border: #E2E8F0;
   --ring: #FF6A00;
+
+  /* Elevation & Radius */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --shadow-xs: 0 1px 2px 0 rgb(11 18 32 / 0.04);
+  --shadow-sm: 0 1px 3px 0 rgb(11 18 32 / 0.06), 0 1px 2px -1px rgb(11 18 32 / 0.04);
 }
 
 .dark {
@@ -22,16 +38,23 @@
   --foreground: #F8FAFC;
   --surface: #0B1220;
   --surface-muted: #131C2E;
+  --surface-subtle: #1E293B;
+
   --primary: #FF6A00;
-  --primary-hover: #E55F00;
-  --primary-foreground: #FFFFFF;
-  --primary-tint: rgba(255, 106, 0, 0.14);
+  --primary-hover: #FF7E24;
+  --primary-foreground: #0B1220;
+  --primary-tint: rgba(255, 106, 0, 0.16);
+
   --secondary: #0B1220;
   --secondary-elevated: #162033;
   --secondary-foreground: #F8FAFC;
+
   --muted-foreground: #94A3B8;
   --border: #1E293B;
   --ring: #FF6A00;
+
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.28);
+  --shadow-sm: 0 2px 6px 0 rgb(0 0 0 / 0.36);
 }
 
 @theme inline {
@@ -39,6 +62,7 @@
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
   --color-surface-muted: var(--surface-muted);
+  --color-surface-subtle: var(--surface-subtle);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
@@ -58,4 +82,8 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }

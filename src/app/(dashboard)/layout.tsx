@@ -9,6 +9,7 @@ async function DashboardAuthGate({ children }: { children: ReactNode }) {
       <DashboardShell
         gymName="IronPeak Fitness (Preview)"
         userName="Admin"
+        userRole="gym_owner"
         isDemoMode
       >
         {children}
@@ -23,6 +24,7 @@ async function DashboardAuthGate({ children }: { children: ReactNode }) {
     <DashboardShell
       gymName={active?.gymName ?? "GYMFOX Studio"}
       userName={ctx.fullName || ctx.email || "Admin"}
+      userRole={active?.role ?? "gym_owner"}
       isDemoMode={false}
     >
       {children}
@@ -35,7 +37,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     <Suspense
       fallback={
         <div className="min-h-screen bg-background p-6">
-          <LoadingSkeleton className="h-12 w-48 mb-6" />
+          <LoadingSkeleton className="mb-6 h-12 w-48" />
           <LoadingSkeleton className="h-64 w-full" />
         </div>
       }

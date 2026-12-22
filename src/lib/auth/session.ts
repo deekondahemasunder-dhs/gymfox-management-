@@ -1,5 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type GymRole =
@@ -35,6 +36,8 @@ export function isSupabaseConfigured(): boolean {
 
 /** Resolve current authenticated user and their tenant memberships from Supabase. */
 export async function getAuthContext(): Promise<AuthContext | null> {
+  await connection();
+
   if (!isSupabaseConfigured()) {
     return null;
   }

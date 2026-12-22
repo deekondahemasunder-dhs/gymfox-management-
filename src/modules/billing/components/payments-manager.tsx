@@ -14,9 +14,16 @@ import { useForm } from "react-hook-form";
 import { EmptyState } from "@/components/feedback/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  DataTable,
+  DataTableBody,
+  DataTableHead,
+  DataTableRow,
+} from "@/components/ui/table";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import {
   createInvoiceAction,
@@ -56,7 +63,9 @@ export function PaymentsManager({
   const [showCreate, setShowCreate] = useState(false);
   const [payingInvoice, setPayingInvoice] = useState<InvoiceRecord | null>(null);
   const [payAmount, setPayAmount] = useState<number>(0);
-  const [payMethod, setPayMethod] = useState<"cash" | "upi" | "card" | "bank_transfer">("upi");
+  const [payMethod, setPayMethod] = useState<
+    "cash" | "upi" | "card" | "bank_transfer"
+  >("upi");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -123,7 +132,14 @@ export function PaymentsManager({
         },
         ...prev,
       ]);
-      reset();
+      reset({
+        memberName: "",
+        itemLabel: "Quarterly Membership",
+        subtotal: 4000,
+        discountAmount: 0,
+        taxAmount: 0,
+        dueDate: new Date().toISOString().slice(0, 10),
+      });
       setShowCreate(false);
     });
   };
@@ -157,14 +173,14 @@ export function PaymentsManager({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Payments & Invoices
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
+            Payments &amp; Invoices
           </h1>
           <p className="text-sm text-muted-foreground">
-            Track dues, record verified manual payments, and print invoices
+            Track dues, record manual payments, and print invoices
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -179,24 +195,24 @@ export function PaymentsManager({
           </Button>
           <Button
             size="sm"
-            onClick={() => setShowCreate((s) => !s)}
+            onClick={() => setShowCreate(true)}
             className="gap-1.5"
           >
             <Plus className="h-4 w-4" />
-            {showCreate ? "Close Form" : "New Invoice"}
+            New Invoice
           </Button>
         </div>
       </div>
 
       {/* Summary KPIs */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Card>
-          <CardContent className="flex items-center justify-between p-5">
+          <CardContent className="flex items-center justify-between p-4 sm:p-5">
             <div>
               <p className="text-xs font-medium text-muted-foreground">
                 Total Collected
               </p>
-              <p className="mt-1.5 text-2xl font-bold tabular-nums text-emerald-700">
+              <p className="mt-1 text-xl font-bold tabular-nums text-emerald-700 sm:text-2xl">
                 {formatCurrency(summary.collected, currency)}
               </p>
             </div>
@@ -206,12 +222,12 @@ export function PaymentsManager({
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="flex items-center justify-between p-5">
+          <CardContent className="flex items-center justify-between p-4 sm:p-5">
             <div>
               <p className="text-xs font-medium text-muted-foreground">
                 Pending Dues
               </p>
-              <p className="mt-1.5 text-2xl font-bold tabular-nums text-primary">
+              <p className="mt-1 text-xl font-bold tabular-nums text-primary sm:text-2xl">
                 {formatCurrency(summary.pending, currency)}
               </p>
             </div>
@@ -221,12 +237,12 @@ export function PaymentsManager({
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="flex items-center justify-between p-5">
+          <CardContent className="flex items-center justify-between p-4 sm:p-5">
             <div>
               <p className="text-xs font-medium text-muted-foreground">
                 Settled Invoices
               </p>
-              <p className="mt-1.5 text-2xl font-bold tabular-nums">
+              <p className="mt-1 text-xl font-bold tabular-nums sm:text-2xl">
                 {summary.paidCount} / {invoices.length}
               </p>
             </div>
@@ -237,7 +253,7 @@ export function PaymentsManager({
         </Card>
       </section>
 
-      <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs text-emerald-800">
+      <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs text-emerald-900">
         <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
         <span>
           Online gateway payments transition to <strong>Paid</strong> only via
@@ -249,140 +265,10 @@ export function PaymentsManager({
       {errorMsg ? (
         <div
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
         >
           {errorMsg}
         </div>
-      ) : null}
-
-      {showCreate ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Create Invoice</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={handleSubmit(onCreateInvoice)}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
-              noValidate
-            >
-              <div className="space-y-1.5">
-                <Label htmlFor="inv-member">Member Name</Label>
-                <Input
-                  id="inv-member"
-                  placeholder="Priya N"
-                  {...register("memberName")}
-                />
-                {errors.memberName ? (
-                  <p className="text-xs text-red-600">
-                    {errors.memberName.message}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="inv-item">Description</Label>
-                <Input id="inv-item" {...register("itemLabel")} />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="inv-sub">Subtotal ({currency})</Label>
-                <Input
-                  id="inv-sub"
-                  type="number"
-                  {...register("subtotal", { valueAsNumber: true })}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="inv-disc">Discount ({currency})</Label>
-                <Input
-                  id="inv-disc"
-                  type="number"
-                  {...register("discountAmount", { valueAsNumber: true })}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="inv-tax">Tax ({currency})</Label>
-                <Input
-                  id="inv-tax"
-                  type="number"
-                  {...register("taxAmount", { valueAsNumber: true })}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="inv-due">Due Date</Label>
-                <Input id="inv-due" type="date" {...register("dueDate")} />
-              </div>
-
-              <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowCreate(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isPending}>
-                  {isPending ? "Creating..." : "Create Invoice"}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {payingInvoice ? (
-        <Card className="border-primary/40">
-          <CardHeader>
-            <CardTitle>
-              Record Manual Payment — {payingInvoice.invoiceNumber} (
-              {payingInvoice.memberName})
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="pay-amt">Amount ({currency})</Label>
-              <Input
-                id="pay-amt"
-                type="number"
-                value={payAmount}
-                onChange={(e) => setPayAmount(Number(e.target.value) || 0)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="pay-method">Payment Method</Label>
-              <select
-                id="pay-method"
-                value={payMethod}
-                onChange={(e) =>
-                  setPayMethod(
-                    e.target.value as "cash" | "upi" | "card" | "bank_transfer",
-                  )
-                }
-                className="flex h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm"
-              >
-                <option value="upi">UPI (Offline / Verified)</option>
-                <option value="cash">Cash</option>
-                <option value="card">Card POS</option>
-                <option value="bank_transfer">Bank Transfer</option>
-              </select>
-            </div>
-            <div className="flex items-end gap-2">
-              <Button onClick={onRecordPayment} disabled={isPending}>
-                Confirm Payment
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => setPayingInvoice(null)}
-              >
-                Cancel
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
       ) : null}
 
       {/* Filter Tabs */}
@@ -392,10 +278,10 @@ export function PaymentsManager({
             key={tab}
             type="button"
             onClick={() => setFilter(tab)}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-medium capitalize cursor-pointer ${
+            className={`min-h-11 sm:min-h-9 rounded-full px-3.5 text-xs font-semibold capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
               filter === tab
                 ? "bg-secondary text-white"
-                : "border border-border bg-surface text-slate-600 hover:bg-surface-muted"
+                : "border border-border bg-surface text-muted-foreground hover:bg-surface-muted hover:text-foreground"
             }`}
           >
             {tab}
@@ -411,10 +297,69 @@ export function PaymentsManager({
           onAction={() => setShowCreate(true)}
         />
       ) : (
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-surface-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <>
+          {/* Mobile Invoice Cards (< lg) */}
+          <div className="space-y-3 lg:hidden">
+            {filtered.map((inv) => {
+              const balance = Math.max(0, inv.totalAmount - inv.amountPaid);
+              return (
+                <Card key={inv.id} className="p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-foreground">
+                        {inv.memberName}
+                      </p>
+                      <p className="font-mono text-xs text-muted-foreground">
+                        {inv.invoiceNumber} • {inv.itemLabel}
+                      </p>
+                    </div>
+                    <Badge variant={STATUS_BADGE[inv.status]}>
+                      {inv.status.toUpperCase()}
+                    </Badge>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-border bg-surface-muted p-2.5 text-xs">
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">Total</p>
+                      <p className="font-bold tabular-nums">
+                        {formatCurrency(inv.totalAmount, currency)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">Paid</p>
+                      <p className="font-bold tabular-nums text-emerald-700">
+                        {formatCurrency(inv.amountPaid, currency)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">Due</p>
+                      <p className="font-medium tabular-nums">
+                        {formatDate(inv.dueDate)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {balance > 0 && inv.status !== "void" ? (
+                    <Button
+                      size="sm"
+                      className="mt-3 w-full"
+                      onClick={() => {
+                        setPayingInvoice(inv);
+                        setPayAmount(balance);
+                      }}
+                    >
+                      Record Payment ({formatCurrency(balance, currency)})
+                    </Button>
+                  ) : null}
+                </Card>
+              );
+            })}
+          </div>
+
+          {/* Desktop Data Table (>= lg) */}
+          <Card className="hidden overflow-hidden lg:block">
+            <DataTable>
+              <DataTableHead>
                 <tr>
                   <th className="px-4 py-3">Invoice</th>
                   <th className="px-4 py-3">Member</th>
@@ -424,12 +369,12 @@ export function PaymentsManager({
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3 text-right">Action</th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
+              </DataTableHead>
+              <DataTableBody>
                 {filtered.map((inv) => {
                   const balance = Math.max(0, inv.totalAmount - inv.amountPaid);
                   return (
-                    <tr key={inv.id} className="hover:bg-surface-muted/60">
+                    <DataTableRow key={inv.id}>
                       <td className="px-4 py-3">
                         <p className="font-mono text-xs font-semibold">
                           {inv.invoiceNumber}
@@ -445,7 +390,7 @@ export function PaymentsManager({
                       <td className="px-4 py-3 tabular-nums text-emerald-700">
                         {formatCurrency(inv.amountPaid, currency)}
                       </td>
-                      <td className="px-4 py-3 text-xs tabular-nums text-slate-600">
+                      <td className="px-4 py-3 text-xs tabular-nums text-muted-foreground">
                         {formatDate(inv.dueDate)}
                       </td>
                       <td className="px-4 py-3">
@@ -471,14 +416,144 @@ export function PaymentsManager({
                           </span>
                         )}
                       </td>
-                    </tr>
+                    </DataTableRow>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+              </DataTableBody>
+            </DataTable>
+          </Card>
+        </>
       )}
+
+      {/* Create Invoice Dialog */}
+      <Dialog
+        open={showCreate}
+        onClose={() => setShowCreate(false)}
+        title="Create Invoice"
+        description="Issue a membership or POS invoice"
+      >
+        <form
+          onSubmit={handleSubmit(onCreateInvoice)}
+          className="space-y-4"
+          noValidate
+        >
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-member">Member Name</Label>
+              <Input
+                id="inv-member"
+                placeholder="Priya N"
+                {...register("memberName")}
+              />
+              {errors.memberName ? (
+                <p className="text-xs text-red-600">
+                  {errors.memberName.message}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-item">Description</Label>
+              <Input id="inv-item" {...register("itemLabel")} />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-sub">Subtotal ({currency})</Label>
+              <Input
+                id="inv-sub"
+                type="number"
+                {...register("subtotal", { valueAsNumber: true })}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-disc">Discount ({currency})</Label>
+              <Input
+                id="inv-disc"
+                type="number"
+                {...register("discountAmount", { valueAsNumber: true })}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-tax">Tax ({currency})</Label>
+              <Input
+                id="inv-tax"
+                type="number"
+                {...register("taxAmount", { valueAsNumber: true })}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-due">Due Date</Label>
+              <Input id="inv-due" type="date" {...register("dueDate")} />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowCreate(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isPending}>
+              {isPending ? "Creating..." : "Create Invoice"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      {/* Record Manual Payment Dialog */}
+      <Dialog
+        open={Boolean(payingInvoice)}
+        onClose={() => setPayingInvoice(null)}
+        title={`Record Payment — ${payingInvoice?.invoiceNumber ?? ""}`}
+        description={payingInvoice?.memberName}
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="pay-amt">Amount ({currency})</Label>
+            <Input
+              id="pay-amt"
+              type="number"
+              value={payAmount}
+              onChange={(e) => setPayAmount(Number(e.target.value) || 0)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="pay-method">Payment Method</Label>
+            <select
+              id="pay-method"
+              value={payMethod}
+              onChange={(e) =>
+                setPayMethod(
+                  e.target.value as "cash" | "upi" | "card" | "bank_transfer",
+                )
+              }
+              className="flex h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm"
+            >
+              <option value="upi">UPI (Offline / Verified)</option>
+              <option value="cash">Cash</option>
+              <option value="card">Card POS</option>
+              <option value="bank_transfer">Bank Transfer</option>
+            </select>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPayingInvoice(null)}
+            >
+              Cancel
+            </Button>
+            <Button onClick={onRecordPayment} disabled={isPending}>
+              Confirm Payment
+            </Button>
+          </div>
+        </div>
+      </Dialog>
     </div>
   );
 }

@@ -70,7 +70,7 @@ export default function LoginPage() {
         {serverError ? (
           <div
             role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+            className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
           >
             {serverError}
           </div>
@@ -79,18 +79,21 @@ export default function LoginPage() {
         <div className="space-y-1.5">
           <Label htmlFor="email">Email Address</Label>
           <div className="relative">
-            <Mail className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
+            <Mail className="pointer-events-none absolute top-3.5 left-3.5 h-4 w-4 text-slate-400" />
             <Input
               id="email"
               type="email"
               placeholder="owner@yourgym.com"
               className="pl-10"
               autoComplete="email"
+              aria-invalid={Boolean(errors.email)}
               {...register("email")}
             />
           </div>
           {errors.email ? (
-            <p className="text-xs text-red-600">{errors.email.message}</p>
+            <p className="text-xs font-medium text-red-600 dark:text-red-400">
+              {errors.email.message}
+            </p>
           ) : null}
         </div>
 
@@ -99,26 +102,27 @@ export default function LoginPage() {
             <Label htmlFor="password">Password</Label>
             <Link
               href="/forgot-password"
-              className="text-xs font-medium text-primary hover:underline"
+              className="inline-flex min-h-8 items-center text-xs font-medium text-primary hover:underline"
             >
               Forgot Password?
             </Link>
           </div>
           <div className="relative">
-            <Lock className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
+            <Lock className="pointer-events-none absolute top-3.5 left-3.5 h-4 w-4 text-slate-400" />
             <Input
               id="password"
               type={showPassword ? "text" : "password"}
               placeholder="Enter your password"
-              className="pr-10 pl-10"
+              className="pr-11 pl-10"
               autoComplete="current-password"
+              aria-invalid={Boolean(errors.password)}
               {...register("password")}
             />
             <button
               type="button"
               aria-label={showPassword ? "Hide password" : "Show password"}
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute top-3 right-3 text-slate-400 hover:text-slate-600"
+              className="absolute inset-y-0 right-1 flex w-10 items-center justify-center rounded-md text-slate-400 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" />
@@ -128,7 +132,9 @@ export default function LoginPage() {
             </button>
           </div>
           {errors.password ? (
-            <p className="text-xs text-red-600">{errors.password.message}</p>
+            <p className="text-xs font-medium text-red-600 dark:text-red-400">
+              {errors.password.message}
+            </p>
           ) : null}
         </div>
 

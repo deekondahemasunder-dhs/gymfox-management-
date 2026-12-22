@@ -15,6 +15,7 @@ const PROTECTED_PREFIXES = [
   "/reports",
   "/branches",
   "/assistant",
+  "/settings",
   "/app",
   "/meru",
 ];

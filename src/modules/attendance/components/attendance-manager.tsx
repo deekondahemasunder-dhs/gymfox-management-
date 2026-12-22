@@ -15,6 +15,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  DataTable,
+  DataTableBody,
+  DataTableHead,
+  DataTableRow,
+} from "@/components/ui/table";
+import {
   checkInMemberAction,
   type CheckInActionResult,
 } from "@/modules/attendance/actions";
@@ -63,11 +69,11 @@ export function AttendanceManager({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Attendance & QR Check-In
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
+            Attendance &amp; QR Check-In
           </h1>
           <p className="text-sm text-muted-foreground">
             Front-desk kiosk for signed QR passes, RFID, and manual check-ins
@@ -79,7 +85,7 @@ export function AttendanceManager({
         </Badge>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {/* Kiosk Input Card */}
         <Card className="lg:col-span-2">
           <CardHeader>
@@ -123,7 +129,7 @@ export function AttendanceManager({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 onClick={() => submitCheckIn()}
                 disabled={isPending || !codeOrToken.trim()}
@@ -189,10 +195,10 @@ export function AttendanceManager({
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col items-center text-center">
-            <div className="rounded-2xl bg-white p-4">
+            <div className="rounded-2xl bg-white p-3.5">
               <svg
                 viewBox="0 0 100 100"
-                className="h-28 w-28"
+                className="h-24 w-24"
                 aria-label="Sample Member QR Pass"
               >
                 <rect width="100" height="100" fill="#FFFFFF" />
@@ -230,13 +236,35 @@ export function AttendanceManager({
           description="Scan a member QR pass or enter a member code above to record attendance."
         />
       ) : (
-        <Card className="overflow-hidden">
-          <CardHeader>
-            <CardTitle>Recent Check-Ins</CardTitle>
-          </CardHeader>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-y border-border bg-surface-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <>
+          {/* Mobile Cards (< lg) */}
+          <div className="space-y-2.5 lg:hidden">
+            {logs.map((log) => (
+              <Card key={log.id} className="flex items-center justify-between p-3.5">
+                <div>
+                  <p className="text-sm font-bold text-foreground">
+                    {log.memberName}
+                  </p>
+                  <p className="font-mono text-xs text-muted-foreground">
+                    {log.memberCode} • {log.method.toUpperCase()} • {log.checkInAt}
+                  </p>
+                </div>
+                <Badge
+                  variant={log.memberStatus === "active" ? "success" : "warning"}
+                >
+                  {log.memberStatus}
+                </Badge>
+              </Card>
+            ))}
+          </div>
+
+          {/* Desktop Data Table (>= lg) */}
+          <Card className="hidden overflow-hidden lg:block">
+            <CardHeader>
+              <CardTitle>Recent Check-Ins</CardTitle>
+            </CardHeader>
+            <DataTable>
+              <DataTableHead>
                 <tr>
                   <th className="px-4 py-3">Member</th>
                   <th className="px-4 py-3">Code</th>
@@ -244,18 +272,18 @@ export function AttendanceManager({
                   <th className="px-4 py-3">Time</th>
                   <th className="px-4 py-3">Status</th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
+              </DataTableHead>
+              <DataTableBody>
                 {logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-surface-muted/60">
+                  <DataTableRow key={log.id}>
                     <td className="px-4 py-3 font-semibold">{log.memberName}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                       {log.memberCode}
                     </td>
-                    <td className="px-4 py-3 uppercase text-xs font-medium">
+                    <td className="px-4 py-3 text-xs font-medium uppercase">
                       {log.method}
                     </td>
-                    <td className="px-4 py-3 text-xs tabular-nums text-slate-600">
+                    <td className="px-4 py-3 text-xs tabular-nums text-muted-foreground">
                       {log.checkInAt}
                     </td>
                     <td className="px-4 py-3">
@@ -267,12 +295,12 @@ export function AttendanceManager({
                         {log.memberStatus}
                       </Badge>
                     </td>
-                  </tr>
+                  </DataTableRow>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+              </DataTableBody>
+            </DataTable>
+          </Card>
+        </>
       )}
     </div>
   );

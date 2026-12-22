@@ -15,8 +15,15 @@ import { EmptyState } from "@/components/feedback/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  DataTable,
+  DataTableBody,
+  DataTableHead,
+  DataTableRow,
+} from "@/components/ui/table";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { createExpenseAction } from "@/modules/reports/actions";
 import {
@@ -127,11 +134,11 @@ export function ReportsManager({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Expenses & Financial Reports
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
+            Expenses &amp; Financial Reports
           </h1>
           <p className="text-sm text-muted-foreground">
             Monitor P&amp;L, branch expenses, and export tax-ready statements
@@ -142,7 +149,7 @@ export function ReportsManager({
             aria-label="Filter by branch"
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
-            className="h-9 rounded-lg border border-border bg-surface px-3 text-xs font-medium"
+            className="h-11 rounded-lg border border-border bg-surface px-3 text-xs font-semibold"
           >
             <option value="all">All Branches</option>
             {branches.map((b) => (
@@ -155,153 +162,81 @@ export function ReportsManager({
             <Download className="h-4 w-4" />
             Export CSV
           </Button>
-          <Button size="sm" onClick={() => setShowForm((s) => !s)} className="gap-1.5">
+          <Button size="sm" onClick={() => setShowForm(true)} className="gap-1.5">
             <Plus className="h-4 w-4" />
-            {showForm ? "Close Form" : "Log Expense"}
+            Log Expense
           </Button>
         </div>
       </div>
 
       {/* P&L KPIs */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Card>
-          <CardContent className="flex items-start justify-between p-5">
+          <CardContent className="flex items-start justify-between p-4 sm:p-5">
             <div>
               <p className="text-xs font-medium text-muted-foreground">
                 Gross Revenue
               </p>
-              <p className="mt-2 text-2xl font-bold tabular-nums text-emerald-700">
+              <p className="mt-1.5 text-lg font-bold tabular-nums text-emerald-700 sm:text-2xl">
                 {formatCurrency(pnl.totalRevenue, currency)}
               </p>
             </div>
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+            <span className="hidden h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 sm:flex">
               <ArrowUpRight className="h-5 w-5" />
             </span>
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="flex items-start justify-between p-5">
+          <CardContent className="flex items-start justify-between p-4 sm:p-5">
             <div>
               <p className="text-xs font-medium text-muted-foreground">
                 Total Expenses
               </p>
-              <p className="mt-2 text-2xl font-bold tabular-nums text-red-600">
+              <p className="mt-1.5 text-lg font-bold tabular-nums text-red-600 sm:text-2xl">
                 {formatCurrency(pnl.totalExpenses, currency)}
               </p>
             </div>
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-red-50 text-red-600">
+            <span className="hidden h-10 w-10 items-center justify-center rounded-lg bg-red-50 text-red-600 sm:flex">
               <ArrowDownRight className="h-5 w-5" />
             </span>
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="flex items-start justify-between p-5">
+          <CardContent className="flex items-start justify-between p-4 sm:p-5">
             <div>
               <p className="text-xs font-medium text-muted-foreground">
                 Net Profit
               </p>
-              <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">
+              <p className="mt-1.5 text-lg font-bold tabular-nums text-foreground sm:text-2xl">
                 {formatCurrency(pnl.netProfit, currency)}
               </p>
             </div>
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-tint text-primary">
+            <span className="hidden h-10 w-10 items-center justify-center rounded-lg bg-primary-tint text-primary sm:flex">
               <TrendingUp className="h-5 w-5" />
             </span>
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="flex items-start justify-between p-5">
+          <CardContent className="flex items-start justify-between p-4 sm:p-5">
             <div>
               <p className="text-xs font-medium text-muted-foreground">
                 Net Margin
               </p>
-              <p className="mt-2 text-2xl font-bold tabular-nums">
+              <p className="mt-1.5 text-lg font-bold tabular-nums sm:text-2xl">
                 {pnl.marginPercent}%
               </p>
             </div>
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+            <span className="hidden h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600 sm:flex">
               <Receipt className="h-5 w-5" />
             </span>
           </CardContent>
         </Card>
       </section>
 
-      {showForm ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Record Branch Expense</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={handleSubmit(onCreate)}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
-              noValidate
-            >
-              <div className="space-y-1.5">
-                <Label htmlFor="exp-cat">Category</Label>
-                <select
-                  id="exp-cat"
-                  className="flex h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm"
-                  {...register("category")}
-                >
-                  {EXPENSE_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="exp-title">Description</Label>
-                <Input
-                  id="exp-title"
-                  placeholder="Monthly Facility Rent"
-                  {...register("title")}
-                />
-                {errors.title ? (
-                  <p className="text-xs text-red-600">{errors.title.message}</p>
-                ) : null}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="exp-amt">Amount ({currency})</Label>
-                <Input
-                  id="exp-amt"
-                  type="number"
-                  {...register("amount", { valueAsNumber: true })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="exp-date">Date</Label>
-                <Input id="exp-date" type="date" {...register("expenseDate")} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="exp-branch">Branch</Label>
-                <select
-                  id="exp-branch"
-                  className="flex h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm"
-                  {...register("branchName")}
-                >
-                  {branches.map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex items-end justify-end gap-2">
-                <Button type="submit" disabled={isPending}>
-                  Save Expense
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {/* Category Breakdown */}
         <Card>
           <CardHeader>
@@ -319,7 +254,7 @@ export function ReportsManager({
                       {formatCurrency(amt, currency)} ({pct}%)
                     </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-surface-subtle">
                     <div
                       className="h-full rounded-full bg-primary"
                       style={{ width: `${pct}%` }}
@@ -332,55 +267,152 @@ export function ReportsManager({
         </Card>
 
         {/* Expense Ledger */}
-        <Card className="overflow-hidden lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Expense Ledger</CardTitle>
-          </CardHeader>
+        <div className="lg:col-span-2">
           {filtered.length === 0 ? (
-            <CardContent>
-              <EmptyState
-                title="No expenses recorded"
-                description="Log rent, utilities, salaries, or maintenance costs to track P&L."
-                actionLabel="Log Expense"
-                onAction={() => setShowForm(true)}
-              />
-            </CardContent>
+            <EmptyState
+              title="No expenses recorded"
+              description="Log rent, utilities, salaries, or maintenance costs to track P&L."
+              actionLabel="Log Expense"
+              onAction={() => setShowForm(true)}
+            />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-y border-border bg-surface-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3">Title</th>
-                    <th className="px-4 py-3">Category</th>
-                    <th className="px-4 py-3">Branch</th>
-                    <th className="px-4 py-3">Date</th>
-                    <th className="px-4 py-3 text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {filtered.map((exp) => (
-                    <tr key={exp.id}>
-                      <td className="px-4 py-3 font-medium">{exp.title}</td>
-                      <td className="px-4 py-3">
-                        <Badge variant="neutral">{exp.category}</Badge>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {exp.branchName}
-                      </td>
-                      <td className="px-4 py-3 text-xs tabular-nums text-slate-600">
-                        {formatDate(exp.expenseDate)}
-                      </td>
-                      <td className="px-4 py-3 text-right font-semibold tabular-nums text-red-600">
-                        {formatCurrency(exp.amount, currency)}
-                      </td>
+            <>
+              {/* Mobile Cards (< lg) */}
+              <div className="space-y-2.5 lg:hidden">
+                {filtered.map((exp) => (
+                  <Card key={exp.id} className="flex items-center justify-between gap-3 p-4">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-foreground">
+                        {exp.title}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {exp.category} • {exp.branchName} • {formatDate(exp.expenseDate)}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-sm font-bold tabular-nums text-red-600">
+                      {formatCurrency(exp.amount, currency)}
+                    </span>
+                  </Card>
+                ))}
+              </div>
+
+              {/* Desktop Data Table (>= lg) */}
+              <Card className="hidden overflow-hidden lg:block">
+                <CardHeader>
+                  <CardTitle>Expense Ledger</CardTitle>
+                </CardHeader>
+                <DataTable>
+                  <DataTableHead>
+                    <tr>
+                      <th className="px-4 py-3">Title</th>
+                      <th className="px-4 py-3">Category</th>
+                      <th className="px-4 py-3">Branch</th>
+                      <th className="px-4 py-3">Date</th>
+                      <th className="px-4 py-3 text-right">Amount</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </DataTableHead>
+                  <DataTableBody>
+                    {filtered.map((exp) => (
+                      <DataTableRow key={exp.id}>
+                        <td className="px-4 py-3 font-medium">{exp.title}</td>
+                        <td className="px-4 py-3">
+                          <Badge variant="neutral">{exp.category}</Badge>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-muted-foreground">
+                          {exp.branchName}
+                        </td>
+                        <td className="px-4 py-3 text-xs tabular-nums text-muted-foreground">
+                          {formatDate(exp.expenseDate)}
+                        </td>
+                        <td className="px-4 py-3 text-right font-semibold tabular-nums text-red-600">
+                          {formatCurrency(exp.amount, currency)}
+                        </td>
+                      </DataTableRow>
+                    ))}
+                  </DataTableBody>
+                </DataTable>
+              </Card>
+            </>
           )}
-        </Card>
+        </div>
       </div>
+
+      {/* Record Branch Expense Dialog */}
+      <Dialog
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title="Record Branch Expense"
+        description="Log rent, utilities, salaries, or maintenance costs"
+      >
+        <form onSubmit={handleSubmit(onCreate)} className="space-y-4" noValidate>
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="exp-cat">Category</Label>
+              <select
+                id="exp-cat"
+                className="flex h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm"
+                {...register("category")}
+              >
+                {EXPENSE_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="exp-title">Description</Label>
+              <Input
+                id="exp-title"
+                placeholder="Monthly Facility Rent"
+                {...register("title")}
+              />
+              {errors.title ? (
+                <p className="text-xs text-red-600">{errors.title.message}</p>
+              ) : null}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="exp-amt">Amount ({currency})</Label>
+              <Input
+                id="exp-amt"
+                type="number"
+                {...register("amount", { valueAsNumber: true })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="exp-date">Date</Label>
+              <Input id="exp-date" type="date" {...register("expenseDate")} />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="exp-branch">Branch</Label>
+              <select
+                id="exp-branch"
+                className="flex h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm"
+                {...register("branchName")}
+              >
+                {branches.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowForm(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isPending}>
+              {isPending ? "Saving..." : "Save Expense"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 }

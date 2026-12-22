@@ -9,6 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  DataTable,
+  DataTableBody,
+  DataTableHead,
+  DataTableRow,
+} from "@/components/ui/table";
 import { dispatchWhatsAppTemplateAction } from "@/modules/whatsapp/actions";
 import {
   dispatchWhatsAppSchema,
@@ -72,9 +78,9 @@ export function WhatsAppManager({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">
+        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
           WhatsApp Automation
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -82,7 +88,7 @@ export function WhatsAppManager({
         </p>
       </div>
 
-      <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs text-emerald-800">
+      <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs text-emerald-900">
         <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
         <span>
           Protected by explicit opt-in consent enforcement and per-tenant
@@ -90,7 +96,7 @@ export function WhatsAppManager({
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {/* Templates */}
         <Card className="lg:col-span-2">
           <CardHeader>
@@ -109,7 +115,7 @@ export function WhatsAppManager({
                   <p className="text-sm font-semibold">{tpl.title}</p>
                   <Badge variant="info">{tpl.category}</Badge>
                 </div>
-                <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                   {tpl.body}
                 </p>
               </div>
@@ -167,7 +173,7 @@ export function WhatsAppManager({
                 </select>
               </div>
 
-              <label className="flex items-start gap-2 text-xs text-slate-600">
+              <label className="flex items-start gap-2.5 text-xs text-muted-foreground">
                 <input
                   type="checkbox"
                   className="mt-0.5 h-4 w-4 accent-[#FF6A00]"
@@ -190,51 +196,76 @@ export function WhatsAppManager({
         </Card>
       </div>
 
-      {/* Delivery Logs */}
-      <Card className="overflow-hidden">
+      {/* Mobile Delivery Cards (< lg) */}
+      <div className="space-y-2.5 lg:hidden">
+        {logs.map((log) => (
+          <Card key={log.id} className="flex items-center justify-between p-3.5">
+            <div>
+              <p className="font-mono text-xs font-semibold text-foreground">
+                {log.recipientPhone}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {log.templateKey} • {log.sentAt}
+              </p>
+            </div>
+            <Badge
+              variant={
+                log.status === "delivered" || log.status === "sent"
+                  ? "success"
+                  : log.status === "failed"
+                    ? "danger"
+                    : "warning"
+              }
+            >
+              {log.status}
+            </Badge>
+          </Card>
+        ))}
+      </div>
+
+      {/* Desktop Delivery Logs Table (>= lg) */}
+      <Card className="hidden overflow-hidden lg:block">
         <CardHeader>
           <CardTitle>Recent Delivery Logs</CardTitle>
         </CardHeader>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-y border-border bg-surface-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3">Recipient</th>
-                <th className="px-4 py-3">Template</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Time</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {logs.map((log) => (
-                <tr key={log.id}>
-                  <td className="px-4 py-3 font-mono text-xs">
-                    {log.recipientPhone}
-                  </td>
-                  <td className="px-4 py-3 text-xs font-medium">
-                    {log.templateKey}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge
-                      variant={
-                        log.status === "delivered" || log.status === "sent"
-                          ? "success"
-                          : log.status === "failed"
-                            ? "danger"
-                            : "warning"
-                      }
-                    >
-                      {log.status}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-3 text-right text-xs text-muted-foreground">
-                    {log.sentAt}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable>
+          <DataTableHead>
+            <tr>
+              <th className="px-4 py-3">Recipient</th>
+              <th className="px-4 py-3">Template</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 text-right">Time</th>
+            </tr>
+          </DataTableHead>
+          <DataTableBody>
+            {logs.map((log) => (
+              <DataTableRow key={log.id}>
+                <td className="px-4 py-3 font-mono text-xs">
+                  {log.recipientPhone}
+                </td>
+                <td className="px-4 py-3 text-xs font-medium">
+                  {log.templateKey}
+                </td>
+                <td className="px-4 py-3">
+                  <Badge
+                    variant={
+                      log.status === "delivered" || log.status === "sent"
+                        ? "success"
+                        : log.status === "failed"
+                          ? "danger"
+                          : "warning"
+                    }
+                  >
+                    {log.status}
+                  </Badge>
+                </td>
+                <td className="px-4 py-3 text-right text-xs text-muted-foreground">
+                  {log.sentAt}
+                </td>
+              </DataTableRow>
+            ))}
+          </DataTableBody>
+        </DataTable>
       </Card>
     </div>
   );

@@ -52,8 +52,8 @@ export default function ForgotPasswordPage() {
             role="alert"
             className={
               feedback.ok
-                ? "rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-700"
-                : "rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+                ? "rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300"
+                : "rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
             }
           >
             {feedback.text}
@@ -63,17 +63,21 @@ export default function ForgotPasswordPage() {
         <div className="space-y-1.5">
           <Label htmlFor="email">Email Address</Label>
           <div className="relative">
-            <Mail className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
+            <Mail className="pointer-events-none absolute top-3.5 left-3.5 h-4 w-4 text-slate-400" />
             <Input
               id="email"
               type="email"
               placeholder="owner@yourgym.com"
               className="pl-10"
+              autoComplete="email"
+              aria-invalid={Boolean(errors.email)}
               {...register("email")}
             />
           </div>
           {errors.email ? (
-            <p className="text-xs text-red-600">{errors.email.message}</p>
+            <p className="text-xs font-medium text-red-600 dark:text-red-400">
+              {errors.email.message}
+            </p>
           ) : null}
         </div>
 

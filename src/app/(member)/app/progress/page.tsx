@@ -87,7 +87,7 @@ export default function MemberProgressPage() {
                 onChange={(e) => setBodyFat(e.target.value)}
               />
             </div>
-            <Button type="submit" className="col-span-2">
+            <Button type="submit" size="lg" className="col-span-2">
               Save Progress Entry
             </Button>
           </form>

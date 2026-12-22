@@ -1,13 +1,37 @@
 import Link from "next/link";
-import { Calendar, CreditCard, QrCode, ShieldCheck } from "lucide-react";
+import {
+  Calendar,
+  CreditCard,
+  QrCode,
+  Receipt,
+  ShieldCheck,
+  UserCheck,
+} from "lucide-react";
 import { GymFoxLogo, MeruBadge } from "@/components/brand/gymfox-logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
+const PAYMENT_HISTORY = [
+  {
+    id: "INV-2026-1041",
+    date: "15 Dec 2026",
+    label: "Quarterly Pro Renewal",
+    amount: "₹4,500",
+    status: "Paid",
+  },
+  {
+    id: "INV-2026-0792",
+    date: "15 Sep 2026",
+    label: "Quarterly Pro",
+    amount: "₹4,500",
+    status: "Paid",
+  },
+] as const;
+
 export default function MemberProfilePage() {
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <Card id="qr-pass" className="bg-secondary text-white">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="flex items-center gap-2 text-base text-white">
@@ -60,7 +84,7 @@ export default function MemberProfilePage() {
           </div>
           <div className="flex items-center justify-between">
             <span className="text-muted-foreground">Access</span>
-            <span className="flex items-center gap-1 text-xs font-medium text-emerald-700">
+            <span className="flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
               <ShieldCheck className="h-3.5 w-3.5" />
               Verified
             </span>
@@ -68,14 +92,65 @@ export default function MemberProfilePage() {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <UserCheck className="h-4 w-4 text-primary" />
+            Assigned Trainer
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-muted-foreground">Coach</span>
+            <span className="font-semibold">Coach Arjun</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-muted-foreground">Specialization</span>
+            <span className="font-medium">Strength &amp; Conditioning</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-muted-foreground">Slot</span>
+            <span className="font-medium">Mon–Sat • 7:00 AM</span>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card id="payments">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Receipt className="h-4 w-4 text-primary" />
+            Payment History
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="divide-y divide-border">
+          {PAYMENT_HISTORY.map((item) => (
+            <div
+              key={item.id}
+              className="flex items-center justify-between py-2.5 first:pt-0 last:pb-0 text-sm"
+            >
+              <div>
+                <p className="font-semibold text-foreground">{item.label}</p>
+                <p className="text-xs text-muted-foreground">
+                  {item.id} • {item.date}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="font-bold tabular-nums">{item.amount}</p>
+                <Badge variant="success">{item.status}</Badge>
+              </div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
       <div className="flex flex-col items-center gap-3 pt-2">
         <Link href="/dashboard" className="w-full">
           <Button variant="outline" className="w-full">
-            Switch to Owner Dashboard (Preview)
+            Switch to Owner Dashboard
           </Button>
         </Link>
         <GymFoxLogo variant="light" compact />
-        <MeruBadge className="text-slate-500 [&>span:first-child]:bg-secondary [&>span:first-child]:text-white" />
+        <MeruBadge className="text-muted-foreground [&>span:first-child]:bg-secondary [&>span:first-child]:text-white" />
       </div>
     </div>
   );

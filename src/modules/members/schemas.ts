@@ -9,6 +9,7 @@ export const memberStatusSchema = z.enum([
 ]);
 
 export type MemberStatus = z.infer<typeof memberStatusSchema>;
+export type MemberPaymentStatus = "paid" | "partial" | "unpaid" | "none";
 
 export const createMemberSchema = z.object({
   fullName: z.string().trim().min(2, "Full name is required").max(80),
@@ -35,4 +36,5 @@ export interface MemberRecord {
   planName: string;
   endDate: string;
   status: MemberStatus;
+  paymentStatus: MemberPaymentStatus;
 }

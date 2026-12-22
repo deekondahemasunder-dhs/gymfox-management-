@@ -19,6 +19,34 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BRAND } from "@/config/brand";
 import { formatCurrency } from "@/lib/utils";
+import { MobileSuperDashboard } from "@/modules/dashboard/components/mobile-super-dashboard";
+import type { OwnerDashboardData } from "@/modules/dashboard/queries";
+
+const PREVIEW_MOBILE_DATA: OwnerDashboardData = {
+  isLive: false,
+  gymName: "IronPeak Fitness",
+  userName: "Admin",
+  currency: "INR",
+  branches: [{ id: "all", name: "Indiranagar Main" }],
+  metrics: {
+    revenueThisMonth: 276500,
+    activeMembers: 487,
+    expiringMemberships: 19,
+    pendingPaymentsCount: 6,
+    pendingPaymentsAmount: 18500,
+    todaysAttendance: 142,
+    newEnquiries: 11,
+  },
+  attention: {
+    expiringTodayCount: 3,
+    upcomingRenewalsCount: 16,
+    overduePaymentsCount: 4,
+    pendingEnquiriesCount: 7,
+    items: [],
+  },
+  recentMembers: [],
+  recentPayments: [],
+};
 
 const NAV_ITEMS = [
   { label: "Dashboard", icon: LayoutDashboard, active: true },
@@ -79,8 +107,8 @@ export default function HomePage() {
                   key={item.label}
                   className={
                     item.active
-                      ? "flex items-center gap-3 rounded-lg bg-primary px-3.5 py-2.5 text-sm font-medium text-white shadow-xs"
-                      : "flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-secondary-elevated hover:text-white"
+                      ? "flex min-h-11 items-center gap-3 rounded-lg bg-primary px-3.5 py-2.5 text-sm font-semibold text-primary-foreground shadow-xs"
+                      : "flex min-h-11 items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-secondary-elevated hover:text-white"
                   }
                 >
                   <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
@@ -97,20 +125,17 @@ export default function HomePage() {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex flex-1 flex-col pb-20 lg:pb-0">
+      <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
         {/* Top Bar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-surface px-4 sm:px-6">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-surface px-3 sm:px-6">
+          <div className="flex items-center gap-2.5">
             <div className="lg:hidden">
-              <GymFoxLogo variant="light" compact />
+              <GymFoxLogo variant="light" hideSubtitle />
             </div>
-            <div>
+            <div className="hidden sm:block">
               <h1 className="text-lg font-bold tracking-tight sm:text-xl">
                 {BRAND.name} Foundation
               </h1>
-              <p className="hidden text-xs text-muted-foreground sm:block">
-                {BRAND.tagline}
-              </p>
             </div>
           </div>
 
@@ -136,7 +161,7 @@ export default function HomePage() {
             <button
               type="button"
               aria-label="Notifications"
-              className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-slate-600 hover:bg-surface-muted"
+              className="relative flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface text-slate-600 hover:bg-surface-muted"
             >
               <Bell className="h-4 w-4" />
               <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-red-600" />
@@ -145,8 +170,10 @@ export default function HomePage() {
         </header>
 
         {/* Preview Canvas */}
-        <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 p-4 sm:p-6">
-          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 p-3 sm:p-6">
+          <MobileSuperDashboard data={PREVIEW_MOBILE_DATA} />
+
+          <section className="hidden grid-cols-1 gap-4 sm:grid-cols-2 lg:grid xl:grid-cols-4">
             {KPI_CARDS.map((kpi) => {
               const Icon = kpi.icon;
               return (
@@ -175,7 +202,7 @@ export default function HomePage() {
             })}
           </section>
 
-          <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <section className="hidden grid-cols-1 gap-6 lg:grid lg:grid-cols-3">
             <Card className="lg:col-span-2">
               <CardHeader>
                 <CardTitle>Architecture & Design System Ready</CardTitle>
@@ -230,11 +257,19 @@ export default function HomePage() {
               key={item.label}
               className={
                 item.active
-                  ? "flex flex-col items-center gap-1 text-primary"
-                  : "flex flex-col items-center gap-1 text-slate-500"
+                  ? "flex flex-col items-center gap-0.5 text-primary"
+                  : "flex flex-col items-center gap-0.5 text-slate-500"
               }
             >
-              <Icon className="h-5 w-5" strokeWidth={1.75} />
+              <span
+                className={
+                  item.active
+                    ? "flex h-7 w-11 items-center justify-center rounded-full bg-primary-tint text-primary"
+                    : "flex h-7 w-11 items-center justify-center rounded-full"
+                }
+              >
+                <Icon className="h-5 w-5" strokeWidth={1.75} />
+              </span>
               <span className="text-[11px] font-medium">{item.label}</span>
             </div>
           );
