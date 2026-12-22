@@ -1,0 +1,484 @@
+"use client";
+
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  CheckCircle2,
+  CreditCard,
+  FileText,
+  Plus,
+  Printer,
+  ShieldCheck,
+} from "lucide-react";
+import { useForm } from "react-hook-form";
+import { EmptyState } from "@/components/feedback/states";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { formatCurrency, formatDate } from "@/lib/utils";
+import {
+  createInvoiceAction,
+  recordManualPaymentAction,
+} from "@/modules/billing/actions";
+import {
+  createInvoiceSchema,
+  type CreateInvoiceInput,
+  type InvoiceRecord,
+} from "@/modules/billing/schemas";
+import {
+  calculateInvoiceTotal,
+  resolveInvoiceStatus,
+  type InvoiceStatus,
+} from "@/modules/billing/utils";
+
+const STATUS_BADGE: Record<
+  InvoiceStatus,
+  "success" | "warning" | "danger" | "info" | "neutral"
+> = {
+  paid: "success",
+  partial: "warning",
+  unpaid: "danger",
+  draft: "neutral",
+  void: "neutral",
+};
+
+export function PaymentsManager({
+  initialInvoices,
+  currency,
+}: {
+  initialInvoices: InvoiceRecord[];
+  currency: string;
+}) {
+  const [invoices, setInvoices] = useState<InvoiceRecord[]>(initialInvoices);
+  const [filter, setFilter] = useState<"all" | InvoiceStatus>("all");
+  const [showCreate, setShowCreate] = useState(false);
+  const [payingInvoice, setPayingInvoice] = useState<InvoiceRecord | null>(null);
+  const [payAmount, setPayAmount] = useState<number>(0);
+  const [payMethod, setPayMethod] = useState<"cash" | "upi" | "card" | "bank_transfer">("upi");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    formState: { errors },
+  } = useForm<CreateInvoiceInput>({
+    resolver: zodResolver(createInvoiceSchema),
+    defaultValues: {
+      memberName: "",
+      itemLabel: "Quarterly Membership",
+      subtotal: 4000,
+      discountAmount: 0,
+      taxAmount: 0,
+      dueDate: "",
+    },
+  });
+
+  useEffect(() => {
+    setValue("dueDate", new Date().toISOString().slice(0, 10));
+  }, [setValue]);
+
+  const filtered = useMemo(() => {
+    if (filter === "all") return invoices;
+    return invoices.filter((inv) => inv.status === filter);
+  }, [invoices, filter]);
+
+  const summary = useMemo(() => {
+    const collected = invoices.reduce((s, i) => s + i.amountPaid, 0);
+    const pending = invoices.reduce(
+      (s, i) => s + Math.max(0, i.totalAmount - i.amountPaid),
+      0,
+    );
+    const paidCount = invoices.filter((i) => i.status === "paid").length;
+    return { collected, pending, paidCount };
+  }, [invoices]);
+
+  const onCreateInvoice = (values: CreateInvoiceInput) => {
+    setErrorMsg(null);
+    startTransition(async () => {
+      const res = await createInvoiceAction(values);
+      if (!res.ok) {
+        setErrorMsg(res.message ?? "Could not create invoice.");
+        return;
+      }
+      const total = calculateInvoiceTotal(
+        values.subtotal,
+        values.discountAmount,
+        values.taxAmount,
+      );
+      setInvoices((prev) => [
+        {
+          id: `inv-${Date.now()}`,
+          invoiceNumber: `INV-${Math.floor(100000 + Math.random() * 899999)}`,
+          memberName: values.memberName,
+          itemLabel: values.itemLabel,
+          totalAmount: total,
+          amountPaid: 0,
+          dueDate: values.dueDate,
+          status: "unpaid",
+        },
+        ...prev,
+      ]);
+      reset();
+      setShowCreate(false);
+    });
+  };
+
+  const onRecordPayment = () => {
+    if (!payingInvoice || payAmount <= 0) return;
+    setErrorMsg(null);
+    startTransition(async () => {
+      const res = await recordManualPaymentAction({
+        invoiceId: payingInvoice.id,
+        amount: payAmount,
+        method: payMethod,
+      });
+      if (!res.ok) {
+        setErrorMsg(res.message ?? "Could not record payment.");
+        return;
+      }
+      setInvoices((prev) =>
+        prev.map((inv) => {
+          if (inv.id !== payingInvoice.id) return inv;
+          const nextPaid = inv.amountPaid + payAmount;
+          return {
+            ...inv,
+            amountPaid: nextPaid,
+            status: resolveInvoiceStatus(inv.totalAmount, nextPaid),
+          };
+        }),
+      );
+      setPayingInvoice(null);
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">
+            Payments & Invoices
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Track dues, record verified manual payments, and print invoices
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => window.print()}
+            className="gap-1.5"
+          >
+            <Printer className="h-4 w-4" />
+            Print View
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => setShowCreate((s) => !s)}
+            className="gap-1.5"
+          >
+            <Plus className="h-4 w-4" />
+            {showCreate ? "Close Form" : "New Invoice"}
+          </Button>
+        </div>
+      </div>
+
+      {/* Summary KPIs */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Card>
+          <CardContent className="flex items-center justify-between p-5">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">
+                Total Collected
+              </p>
+              <p className="mt-1.5 text-2xl font-bold tabular-nums text-emerald-700">
+                {formatCurrency(summary.collected, currency)}
+              </p>
+            </div>
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+              <CheckCircle2 className="h-5 w-5" />
+            </span>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="flex items-center justify-between p-5">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">
+                Pending Dues
+              </p>
+              <p className="mt-1.5 text-2xl font-bold tabular-nums text-primary">
+                {formatCurrency(summary.pending, currency)}
+              </p>
+            </div>
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-tint text-primary">
+              <CreditCard className="h-5 w-5" />
+            </span>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="flex items-center justify-between p-5">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">
+                Settled Invoices
+              </p>
+              <p className="mt-1.5 text-2xl font-bold tabular-nums">
+                {summary.paidCount} / {invoices.length}
+              </p>
+            </div>
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+              <FileText className="h-5 w-5" />
+            </span>
+          </CardContent>
+        </Card>
+      </section>
+
+      <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs text-emerald-800">
+        <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+        <span>
+          Online gateway payments transition to <strong>Paid</strong> only via
+          HMAC-verified server webhooks. Staff entries are audit-logged as{" "}
+          <code>manual_staff</code>.
+        </span>
+      </div>
+
+      {errorMsg ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
+        >
+          {errorMsg}
+        </div>
+      ) : null}
+
+      {showCreate ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Create Invoice</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form
+              onSubmit={handleSubmit(onCreateInvoice)}
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+              noValidate
+            >
+              <div className="space-y-1.5">
+                <Label htmlFor="inv-member">Member Name</Label>
+                <Input
+                  id="inv-member"
+                  placeholder="Priya N"
+                  {...register("memberName")}
+                />
+                {errors.memberName ? (
+                  <p className="text-xs text-red-600">
+                    {errors.memberName.message}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="inv-item">Description</Label>
+                <Input id="inv-item" {...register("itemLabel")} />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="inv-sub">Subtotal ({currency})</Label>
+                <Input
+                  id="inv-sub"
+                  type="number"
+                  {...register("subtotal", { valueAsNumber: true })}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="inv-disc">Discount ({currency})</Label>
+                <Input
+                  id="inv-disc"
+                  type="number"
+                  {...register("discountAmount", { valueAsNumber: true })}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="inv-tax">Tax ({currency})</Label>
+                <Input
+                  id="inv-tax"
+                  type="number"
+                  {...register("taxAmount", { valueAsNumber: true })}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="inv-due">Due Date</Label>
+                <Input id="inv-due" type="date" {...register("dueDate")} />
+              </div>
+
+              <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowCreate(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isPending}>
+                  {isPending ? "Creating..." : "Create Invoice"}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {payingInvoice ? (
+        <Card className="border-primary/40">
+          <CardHeader>
+            <CardTitle>
+              Record Manual Payment — {payingInvoice.invoiceNumber} (
+              {payingInvoice.memberName})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="pay-amt">Amount ({currency})</Label>
+              <Input
+                id="pay-amt"
+                type="number"
+                value={payAmount}
+                onChange={(e) => setPayAmount(Number(e.target.value) || 0)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="pay-method">Payment Method</Label>
+              <select
+                id="pay-method"
+                value={payMethod}
+                onChange={(e) =>
+                  setPayMethod(
+                    e.target.value as "cash" | "upi" | "card" | "bank_transfer",
+                  )
+                }
+                className="flex h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm"
+              >
+                <option value="upi">UPI (Offline / Verified)</option>
+                <option value="cash">Cash</option>
+                <option value="card">Card POS</option>
+                <option value="bank_transfer">Bank Transfer</option>
+              </select>
+            </div>
+            <div className="flex items-end gap-2">
+              <Button onClick={onRecordPayment} disabled={isPending}>
+                Confirm Payment
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => setPayingInvoice(null)}
+              >
+                Cancel
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* Filter Tabs */}
+      <div className="flex flex-wrap gap-1.5">
+        {(["all", "unpaid", "partial", "paid", "void"] as const).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            onClick={() => setFilter(tab)}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-medium capitalize cursor-pointer ${
+              filter === tab
+                ? "bg-secondary text-white"
+                : "border border-border bg-surface text-slate-600 hover:bg-surface-muted"
+            }`}
+          >
+            {tab}
+          </button>
+        ))}
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyState
+          title="No invoices found"
+          description="Create an invoice to start collecting and tracking gym payments."
+          actionLabel="New Invoice"
+          onAction={() => setShowCreate(true)}
+        />
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border bg-surface-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3">Invoice</th>
+                  <th className="px-4 py-3">Member</th>
+                  <th className="px-4 py-3">Total</th>
+                  <th className="px-4 py-3">Paid</th>
+                  <th className="px-4 py-3">Due Date</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filtered.map((inv) => {
+                  const balance = Math.max(0, inv.totalAmount - inv.amountPaid);
+                  return (
+                    <tr key={inv.id} className="hover:bg-surface-muted/60">
+                      <td className="px-4 py-3">
+                        <p className="font-mono text-xs font-semibold">
+                          {inv.invoiceNumber}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {inv.itemLabel}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3 font-medium">{inv.memberName}</td>
+                      <td className="px-4 py-3 font-semibold tabular-nums">
+                        {formatCurrency(inv.totalAmount, currency)}
+                      </td>
+                      <td className="px-4 py-3 tabular-nums text-emerald-700">
+                        {formatCurrency(inv.amountPaid, currency)}
+                      </td>
+                      <td className="px-4 py-3 text-xs tabular-nums text-slate-600">
+                        {formatDate(inv.dueDate)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge variant={STATUS_BADGE[inv.status]}>
+                          {inv.status.toUpperCase()}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {balance > 0 && inv.status !== "void" ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setPayingInvoice(inv);
+                              setPayAmount(balance);
+                            }}
+                          >
+                            Record Pay
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            Settled
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
