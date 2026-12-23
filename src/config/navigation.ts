@@ -12,6 +12,8 @@ export type NavIconKey =
   | "whatsapp"
   | "inventory"
   | "reports"
+  | "expenses"
+  | "support"
   | "branches"
   | "settings"
   | "permissions"
@@ -38,7 +40,7 @@ export const DASHBOARD_NAV_GROUPS: NavGroup[] = [
   {
     section: "WORKSPACE",
     items: [
-      { label: "Overview", href: "/dashboard", iconKey: "overview", allowedRoles: ALL_STAFF },
+      { label: "Dashboard", href: "/dashboard", iconKey: "overview", allowedRoles: ALL_STAFF },
       { label: "Members", href: "/members", iconKey: "members", allowedRoles: ALL_STAFF },
       { label: "Memberships", href: "/plans", iconKey: "plans", allowedRoles: MANAGERS_AND_STAFF },
       { label: "Attendance", href: "/attendance", iconKey: "attendance", allowedRoles: ALL_STAFF },
@@ -58,6 +60,7 @@ export const DASHBOARD_NAV_GROUPS: NavGroup[] = [
     section: "OPERATIONS",
     items: [
       { label: "Inventory", href: "/inventory", iconKey: "inventory", allowedRoles: MANAGERS_AND_STAFF },
+      { label: "Expenses", href: "/reports?view=expenses#expenses", iconKey: "expenses", allowedRoles: OWNERS_AND_MANAGERS },
       { label: "Reports", href: "/reports", iconKey: "reports", allowedRoles: OWNERS_AND_MANAGERS },
       { label: "Branches", href: "/branches", iconKey: "branches", allowedRoles: OWNERS_ONLY },
     ],
@@ -68,6 +71,7 @@ export const DASHBOARD_NAV_GROUPS: NavGroup[] = [
       { label: "Gym settings", href: "/settings?tab=gym", iconKey: "settings", allowedRoles: OWNERS_AND_MANAGERS },
       { label: "Staff permissions", href: "/settings?tab=staff", iconKey: "permissions", allowedRoles: OWNERS_ONLY },
       { label: "Subscription", href: "/settings?tab=subscription", iconKey: "subscription", allowedRoles: OWNERS_ONLY },
+      { label: "Help & Support", href: "/support", iconKey: "support", allowedRoles: ALL_STAFF },
     ],
   },
 ];

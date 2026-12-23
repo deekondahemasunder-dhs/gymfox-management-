@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import Stripe from "stripe";
+import { parseStripeCheckoutEvent } from "../src/modules/billing/stripe-events.ts";
+import { recordManualPaymentSchema } from "../src/modules/billing/schemas.ts";
 import { describe, it } from "node:test";
 import {
   generateMemberQrToken,
@@ -9,7 +11,6 @@ import {
 import {
   calculateInvoiceTotal,
   resolveInvoiceStatus,
-  verifyWebhookSignature,
 } from "../src/modules/billing/utils.ts";
 
 describe("Billing & Webhook Integrity", () => {
@@ -25,15 +26,61 @@ describe("Billing & Webhook Integrity", () => {
     assert.equal(resolveInvoiceStatus(4000, 4000, true), "void");
   });
 
-  it("verifies HMAC-SHA256 webhook signatures strictly", () => {
-    const secret = "whsec_test_secret_123";
-    const body = JSON.stringify({ providerPaymentId: "pay_123", amount: 1500 });
-    const validSig = createHmac("sha256", secret).update(body, "utf8").digest("hex");
+  const stripe = new Stripe("sk_test_local_unit_tests");
+  const attemptId = "11111111-1111-4111-8111-111111111111";
+  const session = {
+    id: "cs_test_example",
+    mode: "payment",
+    status: "complete",
+    payment_status: "paid",
+    livemode: false,
+    client_reference_id: attemptId,
+    metadata: { purpose: "gymfox_invoice" },
+    payment_intent: "pi_test_example",
+    amount_total: 150_000,
+    currency: "inr",
+  };
 
-    assert.equal(verifyWebhookSignature(body, validSig, secret), true);
-    assert.equal(verifyWebhookSignature(body, "deadbeef", secret), false);
-    assert.equal(verifyWebhookSignature(`${body} `, validSig, secret), false);
-    assert.equal(verifyWebhookSignature(body, undefined, secret), false);
+  function testEvent(type: string, checkout: typeof session) {
+    const secret = "whsec_local_unit_tests";
+    const payload = JSON.stringify({ id: "evt_test", type, livemode: false, data: { object: checkout } });
+    const header = stripe.webhooks.generateTestHeaderString({ payload, secret });
+    const event = stripe.webhooks.constructEvent(Buffer.from(payload), header, secret);
+    return { event, payload, header, secret };
+  }
+
+  it("validates the native Stripe signature on the raw body and maps a captured payment", () => {
+    const { event, payload, header, secret } = testEvent("checkout.session.completed", session);
+    assert.deepEqual(parseStripeCheckoutEvent(event), {
+      p_event_id: "evt_test",
+      p_event_type: "checkout.session.completed",
+      p_attempt_id: attemptId,
+      p_session_id: "cs_test_example",
+      p_livemode: false,
+      p_payment_id: "pi_test_example",
+      p_amount_minor: 150_000,
+      p_currency: "inr",
+    });
+    assert.throws(() => stripe.webhooks.constructEvent(payload + " ", header, secret));
+  });
+
+  it("separates unpaid completion and expiration from captured payments", () => {
+    const unpaid = testEvent("checkout.session.completed", { ...session, payment_status: "unpaid" });
+    const expired = testEvent("checkout.session.expired", {
+      ...session, payment_status: "unpaid", status: "expired",
+    });
+    assert.equal(parseStripeCheckoutEvent(unpaid.event), null);
+    assert.equal(parseStripeCheckoutEvent(expired.event)?.p_payment_id, null);
+    assert.equal(parseStripeCheckoutEvent(expired.event)?.p_event_type, "checkout.session.expired");
+  });
+
+  it("requires a manual request ID and rejects fractional minor units", () => {
+    const input = { invoiceId: attemptId, amount: 99.99, method: "cash" };
+    assert.equal(recordManualPaymentSchema.safeParse(input).success, false);
+    assert.equal(recordManualPaymentSchema.safeParse({ ...input, requestId: attemptId }).success, true);
+    assert.equal(recordManualPaymentSchema.safeParse({
+      ...input, amount: 99.999, requestId: attemptId,
+    }).success, false);
   });
 });
 

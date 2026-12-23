@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { isPreviewMode } from "@/lib/auth/session";
 import { FitnessPlansManager } from "@/modules/fitness-plans/components/fitness-plans-manager";
 import type {
   DietPlanRecord,
@@ -51,6 +53,7 @@ const PREVIEW_DIETS: DietPlanRecord[] = [
 ];
 
 export default function WorkoutsPage() {
+  if (!isPreviewMode()) notFound();
   return (
     <FitnessPlansManager
       initialWorkouts={PREVIEW_WORKOUTS}

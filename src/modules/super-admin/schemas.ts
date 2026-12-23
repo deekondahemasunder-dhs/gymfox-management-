@@ -15,5 +15,5 @@ export interface TenantOverviewRecord {
   status: TenantStatus;
   branchesCount: number;
   membersCount: number;
-  mrr: number;
+  mrr: number | null;
 }

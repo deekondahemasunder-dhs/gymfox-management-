@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { isPreviewMode } from "@/lib/auth/session";
 import { InventoryManager } from "@/modules/inventory/components/inventory-manager";
 import type { ProductRecord } from "@/modules/inventory/schemas";
 
@@ -41,5 +43,6 @@ const PREVIEW_PRODUCTS: ProductRecord[] = [
 ];
 
 export default function InventoryPage() {
+  if (!isPreviewMode()) notFound();
   return <InventoryManager initialProducts={PREVIEW_PRODUCTS} currency="INR" />;
 }

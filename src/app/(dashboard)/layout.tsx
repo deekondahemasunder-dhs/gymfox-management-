@@ -1,14 +1,15 @@
 import { Suspense, type ReactNode } from "react";
+import { redirect } from "next/navigation";
 import { LoadingSkeleton } from "@/components/feedback/states";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
-import { isSupabaseConfigured, requireAuth } from "@/lib/auth/session";
+import { getActiveMembership, isPreviewMode, requireAuth, resolvePostAuthRoute } from "@/lib/auth/session";
 
 async function DashboardAuthGate({ children }: { children: ReactNode }) {
-  if (!isSupabaseConfigured()) {
+  if (isPreviewMode()) {
     return (
       <DashboardShell
-        gymName="IronPeak Fitness (Preview)"
-        userName="Admin"
+        gymName="GYMFOX Preview"
+        userName=""
         userRole="gym_owner"
         isDemoMode
       >
@@ -18,13 +19,16 @@ async function DashboardAuthGate({ children }: { children: ReactNode }) {
   }
 
   const ctx = await requireAuth();
-  const active = ctx.memberships[0];
+  const active = getActiveMembership(ctx);
+  if (!active || active.role === "member") {
+    redirect(resolvePostAuthRoute(ctx));
+  }
 
   return (
     <DashboardShell
-      gymName={active?.gymName ?? "GYMFOX Studio"}
+      gymName={active.gymName}
       userName={ctx.fullName || ctx.email || "Admin"}
-      userRole={active?.role ?? "gym_owner"}
+      userRole={active.role}
       isDemoMode={false}
     >
       {children}

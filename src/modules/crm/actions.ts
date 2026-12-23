@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getAuthContext, isSupabaseConfigured } from "@/lib/auth/session";
+import { getActiveMembership, getAuthContext, isPreviewMode } from "@/lib/auth/session";
 import { writeAuditLog } from "@/lib/security/audit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -27,14 +27,12 @@ export async function createEnquiryAction(
     };
   }
 
-  if (!isSupabaseConfigured()) {
+  if (isPreviewMode()) {
     return { ok: true };
   }
 
   const ctx = await getAuthContext();
-  const membership = ctx?.memberships.find((m) =>
-    ["gym_owner", "branch_manager", "staff"].includes(m.role),
-  );
+  const membership = getActiveMembership(ctx, ["gym_owner", "branch_manager", "staff"]);
   if (!ctx || !membership) {
     return { ok: false, message: "Insufficient permissions." };
   }
@@ -78,14 +76,12 @@ export async function updateEnquiryStageAction(
     return { ok: false, message: "Invalid stage" };
   }
 
-  if (!isSupabaseConfigured()) {
+  if (isPreviewMode()) {
     return { ok: true };
   }
 
   const ctx = await getAuthContext();
-  const membership = ctx?.memberships.find((m) =>
-    ["gym_owner", "branch_manager", "staff"].includes(m.role),
-  );
+  const membership = getActiveMembership(ctx, ["gym_owner", "branch_manager", "staff"]);
   if (!ctx || !membership) {
     return { ok: false, message: "Insufficient permissions." };
   }

@@ -210,7 +210,7 @@ export function CrmManager({
             key={stage}
             type="button"
             onClick={() => setStageFilter(stage)}
-            className={`min-h-9 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium capitalize ${
+            className={`min-h-11 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium capitalize ${
               stageFilter === stage
                 ? "bg-secondary text-white"
                 : "border border-border bg-surface text-muted-foreground hover:bg-surface-muted hover:text-foreground"

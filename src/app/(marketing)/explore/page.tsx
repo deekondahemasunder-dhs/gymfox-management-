@@ -1,3 +1,4 @@
+import { isPreviewMode } from "@/lib/auth/preview";
 import { MarketplaceDirectory } from "@/modules/marketplace/components/marketplace-directory";
 import type { MarketplaceGymCard } from "@/modules/marketplace/schemas";
 
@@ -35,5 +36,5 @@ const PREVIEW_LISTINGS: MarketplaceGymCard[] = [
 ];
 
 export default function ExploreMarketplacePage() {
-  return <MarketplaceDirectory gyms={PREVIEW_LISTINGS} />;
+  return <MarketplaceDirectory gyms={isPreviewMode() ? PREVIEW_LISTINGS : []} />;
 }

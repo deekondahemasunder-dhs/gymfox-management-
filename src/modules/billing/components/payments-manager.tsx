@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   CheckCircle2,
@@ -25,9 +25,11 @@ import {
   DataTableRow,
 } from "@/components/ui/table";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { createRequestId } from "@/lib/request-id";
 import {
   createInvoiceAction,
   recordManualPaymentAction,
+  startStripeCheckoutAction,
 } from "@/modules/billing/actions";
 import {
   createInvoiceSchema,
@@ -51,23 +53,36 @@ const STATUS_BADGE: Record<
   void: "neutral",
 };
 
+function balanceFor(invoice: InvoiceRecord) {
+  return Math.max(0, Math.round(invoice.totalAmount * 100) - Math.round(invoice.amountPaid * 100)) / 100;
+}
+
 export function PaymentsManager({
   initialInvoices,
   currency,
+  stripeEnabled,
+  selectedInvoiceId,
 }: {
   initialInvoices: InvoiceRecord[];
   currency: string;
+  stripeEnabled: boolean;
+  selectedInvoiceId?: string;
 }) {
+  const selected = initialInvoices.find((invoice) => invoice.id === selectedInvoiceId);
+  const initialPayment = selected && ["unpaid", "partial"].includes(selected.status) && balanceFor(selected) > 0 ? selected : null;
   const [invoices, setInvoices] = useState<InvoiceRecord[]>(initialInvoices);
   const [filter, setFilter] = useState<"all" | InvoiceStatus>("all");
   const [showCreate, setShowCreate] = useState(false);
-  const [payingInvoice, setPayingInvoice] = useState<InvoiceRecord | null>(null);
-  const [payAmount, setPayAmount] = useState<number>(0);
+  const [payingInvoice, setPayingInvoice] = useState<InvoiceRecord | null>(initialPayment);
+  const [payAmount, setPayAmount] = useState<number>(initialPayment ? Math.min(balanceFor(initialPayment), 1_000_000) : 0);
   const [payMethod, setPayMethod] = useState<
     "cash" | "upi" | "card" | "bank_transfer"
   >("upi");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const paymentRequest = useRef<{ details: string; id: string } | null>(null);
+  const selectedInvoice = invoices.find((invoice) => invoice.id === selectedInvoiceId);
+  const money = (amount: number) => formatCurrency(amount, currency, "en-IN", 2);
 
   const {
     register,
@@ -120,7 +135,7 @@ export function PaymentsManager({
         values.taxAmount,
       );
       setInvoices((prev) => [
-        {
+        res.invoice ?? {
           id: `inv-${Date.now()}`,
           invoiceNumber: `INV-${Math.floor(100000 + Math.random() * 899999)}`,
           memberName: values.memberName,
@@ -148,32 +163,75 @@ export function PaymentsManager({
     if (!payingInvoice || payAmount <= 0) return;
     setErrorMsg(null);
     startTransition(async () => {
-      const res = await recordManualPaymentAction({
-        invoiceId: payingInvoice.id,
-        amount: payAmount,
-        method: payMethod,
-      });
-      if (!res.ok) {
-        setErrorMsg(res.message ?? "Could not record payment.");
-        return;
+      try {
+        const details = JSON.stringify([payingInvoice.id, payAmount, payMethod]);
+        if (paymentRequest.current?.details !== details) paymentRequest.current = { details, id: createRequestId() };
+        const res = await recordManualPaymentAction({
+          invoiceId: payingInvoice.id,
+          amount: payAmount,
+          method: payMethod,
+          requestId: paymentRequest.current.id,
+        });
+        if (!res.ok) {
+          setErrorMsg(res.message ?? "Could not record payment.");
+          return;
+        }
+        setInvoices((prev) =>
+          prev.map((inv) => {
+            if (inv.id !== payingInvoice.id) return inv;
+            const nextPaid = inv.amountPaid + payAmount;
+            return {
+              ...inv,
+              ...(res.settlement ?? {
+                amountPaid: nextPaid,
+                status: resolveInvoiceStatus(inv.totalAmount, nextPaid),
+              }),
+            };
+          }),
+        );
+        paymentRequest.current = null;
+        setPayingInvoice(null);
+      } catch {
+        setErrorMsg("Could not confirm the payment. Retry this request.");
       }
-      setInvoices((prev) =>
-        prev.map((inv) => {
-          if (inv.id !== payingInvoice.id) return inv;
-          const nextPaid = inv.amountPaid + payAmount;
-          return {
-            ...inv,
-            amountPaid: nextPaid,
-            status: resolveInvoiceStatus(inv.totalAmount, nextPaid),
-          };
-        }),
-      );
-      setPayingInvoice(null);
+    });
+  };
+
+  const onStartCheckout = () => {
+    if (!payingInvoice) return;
+    setErrorMsg(null);
+    startTransition(async () => {
+      try {
+        const res = await startStripeCheckoutAction(payingInvoice.id);
+        if (!res.checkoutUrl) {
+          setErrorMsg(res.message ?? "Could not open Stripe checkout.");
+          return;
+        }
+        window.location.assign(res.checkoutUrl);
+      } catch {
+        setErrorMsg("Could not open Stripe checkout. Retry this request.");
+      }
     });
   };
 
   return (
     <div className="space-y-5">
+      {selectedInvoiceId ? selectedInvoice ? (
+        <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold">Step 3 of 3 · Payment</h2>
+            <p className="text-sm text-muted-foreground">{selectedInvoice.memberName} · {selectedInvoice.invoiceNumber}</p>
+            <p className="mt-1 font-semibold tabular-nums">Total {money(selectedInvoice.totalAmount)} · Balance {money(balanceFor(selectedInvoice))}</p>
+          </div>
+          {balanceFor(selectedInvoice) > 0 && ["unpaid", "partial"].includes(selectedInvoice.status) ? (
+            <Button type="button" onClick={() => {
+              setPayingInvoice(selectedInvoice);
+              setPayAmount(Math.min(balanceFor(selectedInvoice), 1_000_000));
+              setErrorMsg(null);
+            }}>Record payment</Button>
+          ) : <Badge variant={STATUS_BADGE[selectedInvoice.status]} className="capitalize">{selectedInvoice.status}</Badge>}
+        </Card>
+      ) : <p role="status" className="rounded-xl border border-border bg-surface p-4 text-sm">This invoice is unavailable in your current workspace.</p> : null}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
@@ -213,7 +271,7 @@ export function PaymentsManager({
                 Total Collected
               </p>
               <p className="mt-1 text-xl font-bold tabular-nums text-emerald-700 sm:text-2xl">
-                {formatCurrency(summary.collected, currency)}
+                {money(summary.collected)}
               </p>
             </div>
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
@@ -228,7 +286,7 @@ export function PaymentsManager({
                 Pending Dues
               </p>
               <p className="mt-1 text-xl font-bold tabular-nums text-primary sm:text-2xl">
-                {formatCurrency(summary.pending, currency)}
+                {money(summary.pending)}
               </p>
             </div>
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-tint text-primary">
@@ -278,7 +336,7 @@ export function PaymentsManager({
             key={tab}
             type="button"
             onClick={() => setFilter(tab)}
-            className={`min-h-11 sm:min-h-9 rounded-full px-3.5 text-xs font-semibold capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
+            className={`min-h-11 rounded-full px-3.5 text-xs font-semibold capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
               filter === tab
                 ? "bg-secondary text-white"
                 : "border border-border bg-surface text-muted-foreground hover:bg-surface-muted hover:text-foreground"
@@ -301,7 +359,7 @@ export function PaymentsManager({
           {/* Mobile Invoice Cards (< lg) */}
           <div className="space-y-3 lg:hidden">
             {filtered.map((inv) => {
-              const balance = Math.max(0, inv.totalAmount - inv.amountPaid);
+              const balance = balanceFor(inv);
               return (
                 <Card key={inv.id} className="p-4">
                   <div className="flex items-start justify-between gap-2">
@@ -322,13 +380,13 @@ export function PaymentsManager({
                     <div>
                       <p className="text-[10px] text-muted-foreground">Total</p>
                       <p className="font-bold tabular-nums">
-                        {formatCurrency(inv.totalAmount, currency)}
+                        {money(inv.totalAmount)}
                       </p>
                     </div>
                     <div>
                       <p className="text-[10px] text-muted-foreground">Paid</p>
                       <p className="font-bold tabular-nums text-emerald-700">
-                        {formatCurrency(inv.amountPaid, currency)}
+                        {money(inv.amountPaid)}
                       </p>
                     </div>
                     <div>
@@ -345,10 +403,10 @@ export function PaymentsManager({
                       className="mt-3 w-full"
                       onClick={() => {
                         setPayingInvoice(inv);
-                        setPayAmount(balance);
+                        setPayAmount(Math.min(balance, 1_000_000));
                       }}
                     >
-                      Record Payment ({formatCurrency(balance, currency)})
+                      Record Payment ({money(balance)})
                     </Button>
                   ) : null}
                 </Card>
@@ -372,7 +430,7 @@ export function PaymentsManager({
               </DataTableHead>
               <DataTableBody>
                 {filtered.map((inv) => {
-                  const balance = Math.max(0, inv.totalAmount - inv.amountPaid);
+                  const balance = balanceFor(inv);
                   return (
                     <DataTableRow key={inv.id}>
                       <td className="px-4 py-3">
@@ -385,10 +443,10 @@ export function PaymentsManager({
                       </td>
                       <td className="px-4 py-3 font-medium">{inv.memberName}</td>
                       <td className="px-4 py-3 font-semibold tabular-nums">
-                        {formatCurrency(inv.totalAmount, currency)}
+                        {money(inv.totalAmount)}
                       </td>
                       <td className="px-4 py-3 tabular-nums text-emerald-700">
-                        {formatCurrency(inv.amountPaid, currency)}
+                        {money(inv.amountPaid)}
                       </td>
                       <td className="px-4 py-3 text-xs tabular-nums text-muted-foreground">
                         {formatDate(inv.dueDate)}
@@ -405,7 +463,7 @@ export function PaymentsManager({
                             variant="outline"
                             onClick={() => {
                               setPayingInvoice(inv);
-                              setPayAmount(balance);
+                                setPayAmount(Math.min(balance, 1_000_000));
                             }}
                           >
                             Record Pay
@@ -513,11 +571,16 @@ export function PaymentsManager({
         description={payingInvoice?.memberName}
       >
         <div className="space-y-4">
+          {payingInvoice ? <p className="rounded-lg bg-surface-muted p-3 text-sm font-medium tabular-nums">
+            Invoice total {money(payingInvoice.totalAmount)} · Balance {money(balanceFor(payingInvoice))}
+          </p> : null}
           <div className="space-y-1.5">
             <Label htmlFor="pay-amt">Amount ({currency})</Label>
             <Input
               id="pay-amt"
               type="number"
+              min="0.01"
+              step="0.01"
               value={payAmount}
               onChange={(e) => setPayAmount(Number(e.target.value) || 0)}
             />
@@ -540,14 +603,21 @@ export function PaymentsManager({
               <option value="bank_transfer">Bank Transfer</option>
             </select>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
+          {errorMsg ? <p role="alert" className="text-sm text-red-600">{errorMsg}</p> : null}
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
             <Button
               type="button"
               variant="outline"
               onClick={() => setPayingInvoice(null)}
+              disabled={isPending}
             >
               Cancel
             </Button>
+            {stripeEnabled && (
+              <Button type="button" variant="outline" onClick={onStartCheckout} disabled={isPending}>
+                Open Stripe Checkout
+              </Button>
+            )}
             <Button onClick={onRecordPayment} disabled={isPending}>
               Confirm Payment
             </Button>

@@ -34,6 +34,7 @@ export function MeruConsole({
   isDemoMode: boolean;
 }) {
   const [tenants, setTenants] = useState<TenantOverviewRecord[]>(initialTenants);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const stats = useMemo(() => {
@@ -41,13 +42,14 @@ export function MeruConsole({
     const trials = tenants.filter((t) => t.status === "trial").length;
     const mrr = tenants
       .filter((t) => t.status !== "suspended")
-      .reduce((sum, t) => sum + t.mrr, 0);
+      .reduce((sum, t) => sum + (t.mrr ?? 0), 0);
     return { total: tenants.length, active, trials, mrr };
   }, [tenants]);
 
   const onToggleStatus = (tenant: TenantOverviewRecord) => {
     const nextStatus: TenantStatus =
       tenant.status === "suspended" ? "active" : "suspended";
+    setStatusError(null);
     startTransition(async () => {
       const res = await toggleTenantStatusAction(tenant.id, nextStatus);
       if (res.ok) {
@@ -56,6 +58,8 @@ export function MeruConsole({
             t.id === tenant.id ? { ...t, status: nextStatus } : t,
           ),
         );
+      } else {
+        setStatusError(res.message ?? "Could not update the gym status.");
       }
     });
   };
@@ -140,7 +144,7 @@ export function MeruConsole({
                   Platform MRR
                 </p>
                 <p className="mt-1.5 text-2xl font-bold tabular-nums">
-                  {formatCurrency(stats.mrr, "INR")}
+                  {isDemoMode ? formatCurrency(stats.mrr, "INR") : "Unavailable"}
                 </p>
               </div>
               <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
@@ -166,6 +170,7 @@ export function MeruConsole({
           </Card>
         </section>
 
+        {statusError ? <p role="alert" className="text-sm text-red-600">{statusError}</p> : null}
         {/* Tenant Directory */}
         <Card className="overflow-hidden">
           <CardHeader>
@@ -203,7 +208,7 @@ export function MeruConsole({
                       {t.branchesCount} br • {t.membersCount} mem
                     </td>
                     <td className="px-4 py-3 font-semibold tabular-nums">
-                      {formatCurrency(t.mrr, "INR")}
+                      {t.mrr === null ? "Unavailable" : formatCurrency(t.mrr, "INR")}
                     </td>
                     <td className="px-4 py-3">
                       <Badge variant={STATUS_BADGE[t.status]}>

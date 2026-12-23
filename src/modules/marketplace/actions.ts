@@ -1,7 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
-import { isSupabaseConfigured } from "@/lib/auth/session";
+import { isPreviewMode } from "@/lib/auth/session";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { trialEnquirySchema, type TrialEnquiryInput } from "./schemas";
@@ -32,7 +32,7 @@ export async function submitTrialEnquiryAction(
     };
   }
 
-  if (!isSupabaseConfigured()) {
+  if (isPreviewMode()) {
     return {
       ok: true,
       message: `Trial request sent to ${parsed.data.gymName} (Preview Mode).`,

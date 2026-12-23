@@ -37,7 +37,8 @@ export default function LoginPage() {
         setServerError(res.message ?? "Unable to sign in.");
         return;
       }
-      router.push(res.redirectTo ?? "/dashboard");
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.push(next === "/check-in" || next === "/check-in/history" ? next : res.redirectTo ?? "/dashboard");
       router.refresh();
     });
   };
@@ -46,10 +47,15 @@ export default function LoginPage() {
     setServerError(null);
     try {
       const supabase = createSupabaseBrowserClient();
+      const callback = new URL("/auth/callback", window.location.origin);
+      const next = new URLSearchParams(window.location.search).get("next");
+      if (next === "/check-in" || next === "/check-in/history") {
+        callback.searchParams.set("next", next);
+      }
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: callback.toString(),
         },
       });
       if (error) {
@@ -102,7 +108,7 @@ export default function LoginPage() {
             <Label htmlFor="password">Password</Label>
             <Link
               href="/forgot-password"
-              className="inline-flex min-h-8 items-center text-xs font-medium text-primary hover:underline"
+              className="inline-flex min-h-11 items-center text-xs font-medium text-[var(--accent-text)] hover:underline"
             >
               Forgot Password?
             </Link>

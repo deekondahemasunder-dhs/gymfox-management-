@@ -1,14 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getAuthContext, isSupabaseConfigured } from "@/lib/auth/session";
+import { getActiveMembership, getAuthContext, isPreviewMode } from "@/lib/auth/session";
 import { writeAuditLog } from "@/lib/security/audit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { createExpenseSchema, type CreateExpenseInput } from "./schemas";
+import { createExpenseSchema, type CreateExpenseInput, type ExpenseRecord } from "./schemas";
 
 export interface ReportActionResult {
   ok: boolean;
   message?: string;
+  expense?: ExpenseRecord;
 }
 
 export async function createExpenseAction(
@@ -22,28 +23,21 @@ export async function createExpenseAction(
     };
   }
 
-  if (!isSupabaseConfigured()) {
-    return { ok: true };
+  if (isPreviewMode()) {
+    return { ok: false, message: "Sign in to record expenses." };
   }
 
   const ctx = await getAuthContext();
-  const membership = ctx?.memberships.find((m) =>
-    ["gym_owner", "branch_manager"].includes(m.role),
-  );
+  const membership = getActiveMembership(ctx, ["gym_owner", "branch_manager"]);
   if (!ctx || !membership) {
     return { ok: false, message: "Insufficient permissions." };
   }
 
   const supabase = await createSupabaseServerClient();
-  const { data: branch } = membership.branchId
-    ? { data: { id: membership.branchId } }
-    : await supabase
-        .from("branches")
-        .select("id")
-        .eq("gym_id", membership.gymId)
-        .eq("is_default", true)
-        .limit(1)
-        .single();
+  let lookup = supabase.from("branches").select("id,name").eq("gym_id", membership.gymId)
+    .eq("status", "active").eq("name", parsed.data.branchName);
+  if (membership.branchId) lookup = lookup.eq("id", membership.branchId);
+  const { data: branch } = await lookup.maybeSingle();
 
   if (!branch?.id) {
     return { ok: false, message: "No active branch found." };
@@ -64,7 +58,7 @@ export async function createExpenseAction(
     .single();
 
   if (error || !data) {
-    return { ok: false, message: error?.message ?? "Failed to record expense." };
+    return { ok: false, message: "Failed to record expense." };
   }
 
   await writeAuditLog({
@@ -77,5 +71,5 @@ export async function createExpenseAction(
   });
 
   revalidatePath("/reports");
-  return { ok: true };
+  return { ok: true, expense: { ...parsed.data, id: data.id, branchName: branch.name } };
 }

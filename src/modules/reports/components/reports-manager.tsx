@@ -42,13 +42,14 @@ export function ReportsManager({
   currency,
 }: {
   initialExpenses: ExpenseRecord[];
-  monthlyRevenue: number;
+  monthlyRevenue: number | null;
   branches: string[];
   currency: string;
 }) {
   const [expenses, setExpenses] = useState<ExpenseRecord[]>(initialExpenses);
   const [branchFilter, setBranchFilter] = useState("all");
   const [showForm, setShowForm] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [isPending, startTransition] = useTransition();
 
   const {
@@ -62,7 +63,7 @@ export function ReportsManager({
     defaultValues: {
       category: "Rent",
       title: "",
-      amount: 15000,
+      amount: 0,
       expenseDate: "",
       branchName: branches[0] ?? "Main Branch",
     },
@@ -83,8 +84,8 @@ export function ReportsManager({
   );
 
   const pnl = useMemo(
-    () => calculateProfitAndLoss(monthlyRevenue, totalExpenses),
-    [monthlyRevenue, totalExpenses],
+    () => monthlyRevenue === null || branchFilter !== "all" ? null : calculateProfitAndLoss(monthlyRevenue, totalExpenses),
+    [branchFilter, monthlyRevenue, totalExpenses],
   );
 
   const categoryTotals = useMemo(() => {
@@ -96,28 +97,25 @@ export function ReportsManager({
   }, [filtered]);
 
   const onCreate = (values: CreateExpenseInput) => {
+    setSaveError("");
     startTransition(async () => {
       const res = await createExpenseAction(values);
-      if (res.ok) {
+      if (res.ok && res.expense) {
+        const expense = res.expense;
         setExpenses((prev) => [
-          {
-            id: `exp-${Date.now()}`,
-            category: values.category,
-            title: values.title,
-            amount: values.amount,
-            expenseDate: values.expenseDate,
-            branchName: values.branchName,
-          },
+          expense,
           ...prev,
         ]);
         reset({
           category: "Rent",
           title: "",
-          amount: 15000,
+          amount: 0,
           expenseDate: new Date().toISOString().slice(0, 10),
           branchName: branches[0] ?? "Main Branch",
         });
         setShowForm(false);
+      } else {
+        setSaveError(res.message ?? "Could not record this expense.");
       }
     });
   };
@@ -134,7 +132,7 @@ export function ReportsManager({
   };
 
   return (
-    <div className="space-y-5">
+    <div id="expenses" className="scroll-mt-20 space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
@@ -162,7 +160,7 @@ export function ReportsManager({
             <Download className="h-4 w-4" />
             Export CSV
           </Button>
-          <Button size="sm" onClick={() => setShowForm(true)} className="gap-1.5">
+          <Button size="sm" disabled={!branches.length} onClick={() => setShowForm(true)} className="gap-1.5">
             <Plus className="h-4 w-4" />
             Log Expense
           </Button>
@@ -178,7 +176,7 @@ export function ReportsManager({
                 Gross Revenue
               </p>
               <p className="mt-1.5 text-lg font-bold tabular-nums text-emerald-700 sm:text-2xl">
-                {formatCurrency(pnl.totalRevenue, currency)}
+                {pnl ? formatCurrency(pnl.totalRevenue, currency) : "—"}
               </p>
             </div>
             <span className="hidden h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 sm:flex">
@@ -194,7 +192,7 @@ export function ReportsManager({
                 Total Expenses
               </p>
               <p className="mt-1.5 text-lg font-bold tabular-nums text-red-600 sm:text-2xl">
-                {formatCurrency(pnl.totalExpenses, currency)}
+                {formatCurrency(totalExpenses, currency)}
               </p>
             </div>
             <span className="hidden h-10 w-10 items-center justify-center rounded-lg bg-red-50 text-red-600 sm:flex">
@@ -210,7 +208,7 @@ export function ReportsManager({
                 Net Profit
               </p>
               <p className="mt-1.5 text-lg font-bold tabular-nums text-foreground sm:text-2xl">
-                {formatCurrency(pnl.netProfit, currency)}
+                {pnl ? formatCurrency(pnl.netProfit, currency) : "—"}
               </p>
             </div>
             <span className="hidden h-10 w-10 items-center justify-center rounded-lg bg-primary-tint text-primary sm:flex">
@@ -226,7 +224,7 @@ export function ReportsManager({
                 Net Margin
               </p>
               <p className="mt-1.5 text-lg font-bold tabular-nums sm:text-2xl">
-                {pnl.marginPercent}%
+                {pnl ? `${pnl.marginPercent}%` : "—"}
               </p>
             </div>
             <span className="hidden h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600 sm:flex">
@@ -345,6 +343,7 @@ export function ReportsManager({
         description="Log rent, utilities, salaries, or maintenance costs"
       >
         <form onSubmit={handleSubmit(onCreate)} className="space-y-4" noValidate>
+          {saveError ? <p role="alert" className="text-sm text-red-700 dark:text-red-300">{saveError}</p> : null}
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="exp-cat">Category</Label>

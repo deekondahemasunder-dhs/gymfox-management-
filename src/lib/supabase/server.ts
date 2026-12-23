@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 
 /** Create a cookie-aware server Supabase client bound to the active user session. */
 export async function createSupabaseServerClient() {
@@ -30,4 +31,12 @@ export async function createSupabaseServerClient() {
       },
     },
   });
+}
+
+/** Preserve RLS for reads made with an already verified mobile access token. */
+export function createSupabaseTokenClient(token: string) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) throw new Error("Supabase is unavailable.");
+  return createClient(url, key, { accessToken: async () => token });
 }

@@ -70,7 +70,7 @@ export function GymFoxLogo({
             >
               GYM
             </span>
-            <span className="text-[#FF6A00]">FOX</span>
+            <span className={isDarkBg ? "text-primary" : "text-[#B64500] dark:text-primary"}>FOX</span>
           </span>
           {!hideSubtitle ? (
             <span

@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getAuthContext, isSupabaseConfigured } from "@/lib/auth/session";
-import { writeAuditLog } from "@/lib/security/audit";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { z } from "zod";
+import { getAuthContext, isPreviewMode } from "@/lib/auth/session";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { tenantStatusSchema, type TenantStatus } from "./schemas";
 
 export interface SuperAdminActionResult {
@@ -19,8 +19,11 @@ export async function toggleTenantStatusAction(
     return { ok: false, message: "Invalid tenant status" };
   }
 
-  if (!isSupabaseConfigured()) {
+  if (isPreviewMode()) {
     return { ok: true };
+  }
+  if (!z.uuid().safeParse(gymId).success) {
+    return { ok: false, message: "Invalid gym ID." };
   }
 
   const ctx = await getAuthContext();
@@ -28,23 +31,15 @@ export async function toggleTenantStatusAction(
     return { ok: false, message: "MERU Super Admin privileges required." };
   }
 
-  const admin = createSupabaseAdminClient();
-  const { error } = await admin
-    .from("gyms")
-    .update({ status: nextStatus })
-    .eq("id", gymId);
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("set_meru_gym_status", {
+    p_gym_id: gymId,
+    p_status: nextStatus,
+  });
 
   if (error) {
-    return { ok: false, message: error.message };
+    return { ok: false, message: "Could not update the gym status." };
   }
-
-  await writeAuditLog({
-    gymId,
-    actorId: ctx.userId,
-    action: `meru.tenant_${nextStatus}`,
-    entityType: "gym",
-    entityId: gymId,
-  });
 
   revalidatePath("/meru");
   return { ok: true };

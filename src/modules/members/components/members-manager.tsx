@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { addBusinessDays } from "@/modules/attendance/history-filters";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   CreditCard,
@@ -26,14 +28,17 @@ import {
   DataTableHead,
   DataTableRow,
 } from "@/components/ui/table";
-import { formatDate } from "@/lib/utils";
+import { createRequestId } from "@/lib/request-id";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import {
   createMemberAction,
   toggleFreezeMemberAction,
 } from "@/modules/members/actions";
 import {
   createMemberSchema,
+  bloodGroups,
   type CreateMemberInput,
+  type EnrollmentQuote,
   type MemberPaymentStatus,
   type MemberRecord,
   type MemberStatus,
@@ -47,6 +52,8 @@ interface PlanOption {
   id: string;
   name: string;
   durationDays: number;
+  price: number;
+  setupFee: number;
 }
 
 const STATUS_BADGE: Record<
@@ -70,10 +77,11 @@ const PAYMENT_BADGE: Record<
   none: { label: "No Invoice", variant: "neutral" },
 };
 
-const FILTERS: Array<{ label: string; value: "all" | MemberStatus }> = [
+const FILTERS: Array<{ label: string; value: "all" | "renewals" | MemberStatus }> = [
   { label: "All", value: "all" },
   { label: "Active", value: "active" },
   { label: "Expiring", value: "expiring" },
+  { label: "Due in 7 days", value: "renewals" },
   { label: "Frozen", value: "frozen" },
   { label: "Expired", value: "expired" },
 ];
@@ -87,17 +95,39 @@ function getInitials(name: string): string {
     .join("");
 }
 
+function AdditionalMemberDetails({ bloodGroup, address }: Pick<MemberRecord, "bloodGroup" | "address">) {
+  if (!bloodGroup && !address) return null;
+  return <details className="mt-2 text-xs text-muted-foreground">
+    <summary className="w-fit cursor-pointer font-semibold">Member details</summary>
+    {bloodGroup ? <p className="mt-1.5">Blood group {bloodGroup}</p> : null}
+    {address ? <p className="mt-1.5 max-w-64 break-words whitespace-pre-wrap">{address}</p> : null}
+  </details>;
+}
+
 export function MembersManager({
   initialMembers,
   planOptions,
+  startAdd = false,
+  startRenewals = false,
+  today,
+  canEnroll,
+  currency,
 }: {
   initialMembers: MemberRecord[];
   planOptions: PlanOption[];
+  startAdd?: boolean;
+  startRenewals?: boolean;
+  today: string;
+  canEnroll: boolean;
+  currency: string;
 }) {
+  const router = useRouter();
   const [members, setMembers] = useState<MemberRecord[]>(initialMembers);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | MemberStatus>("all");
-  const [showAdd, setShowAdd] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<"all" | "renewals" | MemberStatus>(startRenewals ? "renewals" : "all");
+  const [showAdd, setShowAdd] = useState(startAdd);
+  const [review, setReview] = useState<{ values: CreateMemberInput; plan: PlanOption; quote: EnrollmentQuote } | null>(null);
+  const [lastRequest, setLastRequest] = useState<{ key: string; id: string } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -105,7 +135,6 @@ export function MembersManager({
     register,
     handleSubmit,
     reset,
-    setValue,
     formState: { errors },
   } = useForm<CreateMemberInput>({
     resolver: zodResolver(createMemberSchema),
@@ -114,20 +143,24 @@ export function MembersManager({
       phone: "",
       email: "",
       gender: "male",
+      bloodGroup: "",
+      address: "",
       planId: planOptions[0]?.id ?? "",
-      startDate: "",
+      startDate: today,
     },
   });
 
-  useEffect(() => {
-    setValue("startDate", new Date().toISOString().slice(0, 10));
-  }, [setValue]);
+
+  const reviewTotal = review ? (review.quote.planMinor + review.quote.setupMinor) / 100 : 0;
+  const money = (amount: number) => formatCurrency(amount, currency, "en-IN", 2);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const nextWeek = addBusinessDays(today, 7);
     return members.filter((m) => {
       const matchesStatus =
-        statusFilter === "all" || m.status === statusFilter;
+        statusFilter === "all" || m.status === statusFilter || (statusFilter === "renewals" &&
+          ["active", "expiring"].includes(m.status) && m.endDate >= today && m.endDate <= nextWeek);
       const matchesQuery =
         !q ||
         m.fullName.toLowerCase().includes(q) ||
@@ -135,46 +168,60 @@ export function MembersManager({
         m.memberCode.toLowerCase().includes(q);
       return matchesStatus && matchesQuery;
     });
-  }, [members, search, statusFilter]);
+  }, [members, search, statusFilter, today]);
 
-  const onCreate = (values: CreateMemberInput) => {
+  const onReview = (values: CreateMemberInput) => {
+    setErrorMsg(null);
+    const plan = planOptions.find((option) => option.id === values.planId);
+    if (!plan) {
+      setErrorMsg("Select an available plan before continuing.");
+      return;
+    }
+    const terms = { planMinor: Math.round(plan.price * 100), setupMinor: Math.round(plan.setupFee * 100), durationDays: plan.durationDays, currency };
+    const key = JSON.stringify([values, terms]);
+    const id = lastRequest?.key === key ? lastRequest.id : createRequestId();
+    setLastRequest({ key, id });
+    setReview({ values, plan, quote: { ...terms, requestId: id } });
+  };
+
+  const onConfirmEnrollment = () => {
+    if (!review || isPending) return;
     setErrorMsg(null);
     startTransition(async () => {
-      const res = await createMemberAction(values);
-      if (!res.ok) {
-        setErrorMsg(res.message ?? "Could not add member.");
-        return;
+      try {
+        const res = await createMemberAction(review.values, review.quote);
+        if (!res.ok || !res.enrollment) {
+          setErrorMsg(res.message ?? "Could not confirm enrollment. Try again.");
+          if (res.message?.startsWith("The plan changed")) {
+            setReview(null);
+            router.refresh();
+          }
+          return;
+        }
+        const saved = res.enrollment;
+        setMembers((prev) => [{
+          id: saved.id, memberCode: saved.memberCode, fullName: review.values.fullName,
+          phone: review.values.phone, email: review.values.email || null, planName: saved.planName,
+          endDate: saved.endDate, status: "active", paymentStatus: saved.total > 0 ? "unpaid" : "paid",
+          invoiceId: saved.total > 0 ? saved.invoiceId : undefined,
+          bloodGroup: review.values.bloodGroup || null, address: review.values.address || null,
+        }, ...prev.filter((member) => member.id !== saved.id)]);
+        setLastRequest(null);
+        reset();
+        setReview(null);
+        setShowAdd(false);
+        router.push(`/payments?invoice=${encodeURIComponent(saved.invoiceId)}`);
+      } catch {
+        setErrorMsg("Enrollment could not be confirmed. Retry from this review.");
       }
-      const selectedPlan =
-        planOptions.find((p) => p.id === values.planId) ?? planOptions[0];
-      const endDate = calculateSubscriptionEndDate(
-        values.startDate,
-        selectedPlan?.durationDays ?? 30,
-      );
-      setMembers((prev) => [
-        {
-          id: `mem-${Date.now()}`,
-          memberCode: `GF-${Math.floor(1000 + Math.random() * 9000)}`,
-          fullName: values.fullName,
-          phone: values.phone,
-          email: values.email || null,
-          planName: selectedPlan?.name ?? "Monthly",
-          endDate,
-          status: "active",
-          paymentStatus: "none",
-        },
-        ...prev,
-      ]);
-      reset({
-        fullName: "",
-        phone: "",
-        email: "",
-        gender: "male",
-        planId: planOptions[0]?.id ?? "",
-        startDate: new Date().toISOString().slice(0, 10),
-      });
-      setShowAdd(false);
     });
+  };
+
+  const closeEnrollment = () => {
+    if (isPending) return;
+    setReview(null);
+    setErrorMsg(null);
+    setShowAdd(false);
   };
 
   const onToggleFreeze = (member: MemberRecord) => {
@@ -229,14 +276,14 @@ export function MembersManager({
             <Download className="h-4 w-4" />
             Export CSV
           </Button>
-          <Button
+          {canEnroll ? <Button
             size="sm"
             onClick={() => setShowAdd(true)}
             className="gap-1.5"
           >
             <Plus className="h-4 w-4" />
             Add Member
-          </Button>
+          </Button> : null}
         </div>
       </div>
 
@@ -268,7 +315,7 @@ export function MembersManager({
               key={f.value}
               type="button"
               onClick={() => setStatusFilter(f.value)}
-              className={`min-h-11 sm:min-h-9 rounded-full px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
+              className={`min-h-11 rounded-full px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
                 statusFilter === f.value
                   ? "bg-secondary text-white"
                   : "border border-border bg-surface text-muted-foreground hover:bg-surface-muted hover:text-foreground"
@@ -285,8 +332,8 @@ export function MembersManager({
         <EmptyState
           title="No matching members"
           description="Clear your search filter or enroll a new member to get started."
-          actionLabel="Add Member"
-          onAction={() => setShowAdd(true)}
+          actionLabel={canEnroll ? "Add Member" : undefined}
+          onAction={canEnroll ? () => setShowAdd(true) : undefined}
         />
       ) : (
         <>
@@ -337,6 +384,7 @@ export function MembersManager({
                     </div>
                   </div>
 
+                  <AdditionalMemberDetails bloodGroup={m.bloodGroup} address={m.address} />
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <Button
                       size="sm"
@@ -357,7 +405,7 @@ export function MembersManager({
                         </>
                       )}
                     </Button>
-                    <Link href="/payments" className="w-full">
+                    <Link href={m.invoiceId ? `/payments?invoice=${m.invoiceId}` : "/payments"} className="w-full">
                       <Button size="sm" variant="secondary" className="w-full gap-1.5">
                         <CreditCard className="h-4 w-4" />
                         Collect Fee
@@ -400,6 +448,7 @@ export function MembersManager({
                             <p className="font-mono text-[11px] text-muted-foreground">
                               {m.memberCode}
                             </p>
+                            <AdditionalMemberDetails bloodGroup={m.bloodGroup} address={m.address} />
                           </div>
                         </div>
                       </td>
@@ -443,7 +492,7 @@ export function MembersManager({
                               </>
                             )}
                           </Button>
-                          <Link href="/payments">
+                          <Link href={m.invoiceId ? `/payments?invoice=${m.invoiceId}` : "/payments"}>
                             <Button size="sm" variant="outline" className="text-xs">
                               Collect Fee
                             </Button>
@@ -462,11 +511,36 @@ export function MembersManager({
       {/* Quick Enrollment Dialog / Mobile Bottom Sheet */}
       <Dialog
         open={showAdd}
-        onClose={() => setShowAdd(false)}
-        title="Enroll New Member"
-        description="Assign a membership plan and generate a member code"
+        onClose={closeEnrollment}
+        title={review ? "Review enrollment" : "Add member details"}
+        description={review ? "Step 2 of 3 · Check the plan and fee before saving." : "Step 1 of 3 · Enter the member details and choose a plan."}
       >
-        <form onSubmit={handleSubmit(onCreate)} className="space-y-4" noValidate>
+        {errorMsg ? <p role="alert" className="mb-3 text-sm text-red-700 dark:text-red-300">{errorMsg}</p> : null}
+        {review ? <div className="space-y-4">
+          <section className="rounded-xl border border-border bg-surface-muted p-4" aria-label="Member and membership">
+            <p className="font-semibold break-words">{review.values.fullName}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{review.values.phone}</p>
+            <dl className="mt-2 grid grid-cols-2 gap-3 text-sm">
+              <div><dt className="text-muted-foreground">Plan</dt><dd className="font-semibold break-words">{review.plan.name}</dd></div>
+              <div><dt className="text-muted-foreground">Duration</dt><dd className="font-semibold">{review.quote.durationDays} days</dd></div>
+              <div><dt className="text-muted-foreground">Starts</dt><dd>{review.values.startDate}</dd></div>
+              <div><dt className="text-muted-foreground">Expires</dt><dd>{calculateSubscriptionEndDate(review.values.startDate, review.quote.durationDays)}</dd></div>
+              {review.values.bloodGroup ? <div><dt className="text-muted-foreground">Blood group</dt><dd>{review.values.bloodGroup}</dd></div> : null}
+              {review.values.address ? <div className="col-span-2"><dt className="text-muted-foreground">Address</dt><dd className="break-words whitespace-pre-wrap">{review.values.address}</dd></div> : null}
+            </dl>
+          </section>
+          <dl className="space-y-2 rounded-xl border border-border p-4 text-sm tabular-nums" aria-label="Fee summary">
+            <div className="flex justify-between gap-2"><dt>Plan fee</dt><dd>{money(review.quote.planMinor / 100)}</dd></div>
+            {review.quote.setupMinor > 0 ? <div className="flex justify-between gap-2"><dt>One-time setup fee</dt><dd>{money(review.quote.setupMinor / 100)}</dd></div> : null}
+            <div className="flex justify-between gap-2 border-t border-border pt-2 text-base font-bold"><dt>Total due</dt><dd>{money(reviewTotal)}</dd></div>
+          </dl>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" disabled={isPending} onClick={() => { setReview(null); setErrorMsg(null); }}>Edit details</Button>
+            <Button type="button" disabled={isPending} onClick={onConfirmEnrollment}>
+              {isPending ? "Saving enrollment…" : reviewTotal > 0 ? "Enroll & continue to payment" : "Confirm enrollment"}
+            </Button>
+          </div>
+        </div> : <form onSubmit={handleSubmit(onReview)} className="space-y-4" noValidate>
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="mem-name">Full Name</Label>
@@ -538,6 +612,21 @@ export function MembersManager({
             <div className="space-y-1.5">
               <Label htmlFor="mem-start">Start Date</Label>
               <Input id="mem-start" type="date" {...register("startDate")} />
+              {errors.startDate ? <p role="alert" className="text-xs text-red-700 dark:text-red-300">{errors.startDate.message}</p> : null}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="mem-blood-group">Blood group (optional)</Label>
+              <select id="mem-blood-group" className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm"
+                {...register("bloodGroup")}>
+                <option value="">Not provided</option>
+                {bloodGroups.map((group) => <option key={group} value={group}>{group}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="mem-address">Address (optional)</Label>
+              <textarea id="mem-address" rows={2} maxLength={240} autoComplete="street-address"
+                className="min-h-16 w-full rounded-lg border border-border bg-surface p-3 text-sm focus-visible:ring-2 focus-visible:ring-ring" {...register("address")} />
+              {errors.address ? <p role="alert" className="text-xs text-red-700 dark:text-red-300">{errors.address.message}</p> : null}
             </div>
           </div>
 
@@ -545,7 +634,7 @@ export function MembersManager({
             <Button
               type="button"
               variant="outline"
-              onClick={() => setShowAdd(false)}
+              onClick={closeEnrollment}
             >
               Cancel
             </Button>
@@ -553,10 +642,10 @@ export function MembersManager({
               type="submit"
               disabled={isPending || planOptions.length === 0}
             >
-              {isPending ? "Enrolling..." : "Enroll Member"}
+              Review plan & fee
             </Button>
           </div>
-        </form>
+        </form>}
       </Dialog>
     </div>
   );

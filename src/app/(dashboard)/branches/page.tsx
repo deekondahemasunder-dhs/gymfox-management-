@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { isPreviewMode } from "@/lib/auth/session";
 import { BranchesManager } from "@/modules/branches/components/branches-manager";
 import type { BranchRecord } from "@/modules/branches/schemas";
 
@@ -29,5 +31,6 @@ const PREVIEW_BRANCHES: BranchRecord[] = [
 ];
 
 export default function BranchesPage() {
+  if (!isPreviewMode()) notFound();
   return <BranchesManager initialBranches={PREVIEW_BRANCHES} currency="INR" />;
 }

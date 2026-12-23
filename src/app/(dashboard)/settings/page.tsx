@@ -3,7 +3,7 @@ import { Building2, CreditCard, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getAuthContext, isSupabaseConfigured } from "@/lib/auth/session";
+import { isPreviewMode, requireWorkspaceRole } from "@/lib/auth/session";
 
 export default async function SettingsPage({
   searchParams,
@@ -12,19 +12,12 @@ export default async function SettingsPage({
 }) {
   const { tab = "gym" } = await searchParams;
 
-  let gymName = "GYMFOX Studio";
-  let currency = "INR";
-  let role = "gym_owner";
-
-  if (isSupabaseConfigured()) {
-    const ctx = await getAuthContext();
-    const active = ctx?.memberships[0];
-    if (active) {
-      gymName = active.gymName;
-      currency = active.currency;
-      role = active.role;
-    }
-  }
+  const active = await requireWorkspaceRole(
+    tab === "staff" || tab === "subscription" ? ["gym_owner"] : ["gym_owner", "branch_manager"],
+  );
+  const gymName = active?.gymName ?? "GYMFOX Studio";
+  const currency = active?.currency ?? "INR";
+  const role = active?.role ?? "gym_owner";
 
   const tabs = [
     { key: "gym", label: "Gym settings", icon: Building2 },
@@ -98,7 +91,7 @@ export default async function SettingsPage({
           </CardHeader>
           <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm font-semibold">Starter / Trial Plan</p>
+              <p className="text-sm font-semibold">{isPreviewMode() ? "Starter / Trial Plan" : "Subscription details unavailable"}</p>
               <p className="text-xs text-muted-foreground">
                 Multi-tenant RLS active • Powered by MERU Technologies
               </p>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
@@ -12,6 +12,8 @@ import {
   Compass,
   CreditCard,
   Dumbbell,
+  CircleHelp,
+  Home,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -19,6 +21,7 @@ import {
   MoreHorizontal,
   Package,
   QrCode,
+  ReceiptText,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -26,6 +29,7 @@ import {
   Users,
 } from "lucide-react";
 import { GymFoxLogo, MeruBadge } from "@/components/brand/gymfox-logo";
+import { BrandIntro } from "@/components/brand/brand-intro";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
@@ -50,6 +54,8 @@ const ICON_MAP: Record<NavIconKey, typeof LayoutDashboard> = {
   whatsapp: MessageSquare,
   inventory: Package,
   reports: BarChart3,
+  expenses: ReceiptText,
+  support: CircleHelp,
   branches: Building2,
   settings: Settings,
   permissions: ShieldCheck,
@@ -80,6 +86,12 @@ export function DashboardShell({
   const searchParams = useSearchParams();
   const [moreOpen, setMoreOpen] = useState(false);
 
+  useEffect(() => {
+    const openServices = () => setMoreOpen(true);
+    window.addEventListener("gymfox-open-services", openServices);
+    return () => window.removeEventListener("gymfox-open-services", openServices);
+  }, []);
+
   const collapsed = useSyncExternalStore(
     subscribeSidebar,
     () => window.localStorage.getItem("gymfox-sidebar-collapsed") === "true",
@@ -99,34 +111,37 @@ export function DashboardShell({
 
   const isItemActive = (href: string) => {
     if (href === "/dashboard") return pathname === "/dashboard";
+    if (href.startsWith("/reports")) return pathname === "/reports" &&
+      (href.includes("view=expenses") === (searchParams.get("view") === "expenses"));
     if (href.startsWith("/settings")) {
       const tab = href.split("tab=")[1];
       const currentTab = searchParams.get("tab") ?? "gym";
       return pathname === "/settings" && currentTab === tab;
     }
-    return pathname.startsWith(href);
+    return pathname === href.split("#")[0];
   };
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
+      <BrandIntro active={pathname === "/dashboard"} />
       {/* Desktop Dark Sidebar */}
       <aside
         className={cn(
           "hidden shrink-0 flex-col bg-secondary text-secondary-foreground transition-[width] duration-200 lg:sticky lg:top-0 lg:flex lg:h-screen",
-          collapsed ? "w-[76px]" : "w-64",
+          collapsed ? "w-[76px]" : "w-[204px] xl:w-[220px]",
         )}
       >
         {/* Sidebar Header */}
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-4">
           <Link href="/dashboard" aria-label="GYMFOX Overview">
-            <GymFoxLogo variant="dark" compact={collapsed} />
+            <GymFoxLogo variant="dark" compact={collapsed} hideSubtitle />
           </Link>
           <button
             type="button"
             onClick={toggleCollapsed}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            className="flex size-11 shrink-0 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
           >
             {collapsed ? (
               <ChevronRight className="h-4 w-4" />
@@ -136,22 +151,10 @@ export function DashboardShell({
           </button>
         </div>
 
-        {/* Active Gym Pill */}
-        {!collapsed ? (
-          <div className="mx-3 mt-4 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5">
-            <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-              Active Gym
-            </p>
-            <p className="mt-0.5 truncate text-sm font-semibold text-white">
-              {gymName}
-            </p>
-          </div>
-        ) : null}
-
         {/* Independently Scrollable Grouped Navigation */}
         <nav
           aria-label="Workspace Navigation"
-          className="flex-1 space-y-5 overflow-y-auto px-3 py-4"
+          className="flex-1 space-y-3 overflow-y-auto px-2.5 py-3"
         >
           {visibleGroups.map((group) => (
             <div key={group.section}>
@@ -172,12 +175,13 @@ export function DashboardShell({
                       href={item.href}
                       title={collapsed ? item.label : undefined}
                       className={cn(
-                        "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "flex min-h-11 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         collapsed && "justify-center px-0",
                         active
                           ? "bg-primary font-semibold text-primary-foreground shadow-xs"
                           : "text-slate-300 hover:bg-secondary-elevated hover:text-white",
                       )}
+                      aria-current={active ? "page" : undefined}
                     >
                       <Icon className="h-4 w-4 shrink-0" strokeWidth={1.9} />
                       {!collapsed ? (
@@ -215,18 +219,18 @@ export function DashboardShell({
       </aside>
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-surface px-3 sm:px-6">
+      <div className="gf-mobile-content flex min-w-0 flex-1 flex-col">
+        <header className="gf-app-header sticky top-0 z-20 flex items-center justify-between border-b border-border bg-surface px-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
               aria-label="Open all modules"
               onClick={() => setMoreOpen(true)}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border text-foreground hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden cursor-pointer"
+              className="flex size-11 shrink-0 items-center justify-center rounded-lg text-foreground hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden cursor-pointer"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <Link href="/dashboard" className="lg:hidden">
+            <Link href="/dashboard" className="inline-flex min-h-11 items-center lg:hidden">
               <GymFoxLogo variant="light" hideSubtitle />
             </Link>
             <div className="hidden min-w-0 sm:block">
@@ -247,10 +251,10 @@ export function DashboardShell({
             ) : null}
             <ThemeToggle />
             <Link
-              href="/assistant"
-              aria-label="AI Business Assistant"
-              title="AI Business Assistant"
-              className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-surface text-foreground hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              href="/notifications"
+              aria-label="Notifications"
+              title="Notifications"
+              className="flex size-11 items-center justify-center rounded-lg border border-border bg-surface text-foreground hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Bell className="h-4 w-4" />
             </Link>
@@ -265,7 +269,7 @@ export function DashboardShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-3 sm:p-6">
+        <main className="mx-auto w-full max-w-[1480px] flex-1 p-3 sm:p-5">
           {children}
         </main>
       </div>
@@ -273,11 +277,14 @@ export function DashboardShell({
       {/* Mobile 5-Tab Bottom Navigation */}
       <nav
         aria-label="Mobile Bottom Navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-safe lg:hidden"
+        className="gf-mobile-nav fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 backdrop-blur lg:hidden"
       >
         <div className="grid h-16 grid-cols-5 items-center px-1">
-          {MOBILE_PRIMARY_TABS.map((tab) => {
-            const Icon = ICON_MAP[tab.iconKey];
+          {MOBILE_PRIMARY_TABS.map((item) => {
+            const tab = userRole === "trainer" && item.iconKey === "payments"
+              ? { label: "Trainers", href: "/trainers", iconKey: "trainers" as const } : item;
+            const Icon = tab.iconKey === "overview" ? Home : ICON_MAP[tab.iconKey];
+            const isQr = tab.iconKey === "attendance";
             const active =
               tab.href === "/dashboard"
                 ? pathname === "/dashboard"
@@ -287,18 +294,19 @@ export function DashboardShell({
               <Link
                 key={tab.label}
                 href={tab.href}
+                aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  active ? "font-semibold text-primary" : "text-muted-foreground",
+                  active ? "font-semibold text-[var(--accent-text)]" : "text-muted-foreground",
                 )}
               >
                 <span
                   className={cn(
-                    "flex h-7 w-11 items-center justify-center rounded-full transition-colors",
-                    active ? "bg-primary-tint text-primary" : "",
+                    isQr ? "gf-nav-qr" : "flex h-7 w-11 items-center justify-center rounded-full transition-colors",
+                    !isQr && active ? "bg-primary-tint text-[var(--accent-text)]" : "",
                   )}
                 >
-                  <Icon className="h-5 w-5" strokeWidth={active ? 2.2 : 1.75} />
+                  <Icon className={isQr ? "size-6" : "size-5"} strokeWidth={active || isQr ? 2.1 : 1.75} />
                 </span>
                 <span className="truncate">{tab.label}</span>
               </Link>

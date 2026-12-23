@@ -8,20 +8,31 @@ export const manualPaymentMethodSchema = z.enum([
   "bank_transfer",
 ]);
 
+const money = z.number().nonnegative().max(1_000_000).multipleOf(0.01);
+
 export const createInvoiceSchema = z.object({
   memberName: z.string().trim().min(2, "Member name is required").max(80),
-  memberId: z.string().optional(),
+  memberId: z.uuid().optional(),
   itemLabel: z.string().trim().min(2, "Description is required").max(120),
-  subtotal: z.number().min(1, "Subtotal must be greater than 0").max(1_000_000),
-  discountAmount: z.number().min(0).max(1_000_000),
-  taxAmount: z.number().min(0).max(1_000_000),
-  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid due date"),
+  subtotal: money.min(0.01, "Subtotal must be greater than 0"),
+  discountAmount: money,
+  taxAmount: money,
+  dueDate: z.iso.date("Invalid due date"),
+}).refine((input) => input.discountAmount <= input.subtotal, {
+  path: ["discountAmount"],
+  message: "Discount cannot exceed the subtotal.",
 });
 
 export const recordManualPaymentSchema = z.object({
   invoiceId: z.string().min(1, "Invoice ID required"),
-  amount: z.number().min(1, "Payment amount must be greater than 0").max(1_000_000),
+  amount: money.min(0.01, "Payment amount must be greater than 0"),
   method: manualPaymentMethodSchema,
+  requestId: z.uuid(),
+});
+
+export const invoicePaymentStateSchema = z.object({
+  amountPaid: z.number(),
+  status: z.enum(["unpaid", "partial", "paid", "void", "draft"]),
 });
 
 export type CreateInvoiceInput = z.infer<typeof createInvoiceSchema>;

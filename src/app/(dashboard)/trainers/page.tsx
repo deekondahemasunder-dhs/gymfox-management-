@@ -1,4 +1,4 @@
-import { getAuthContext, isSupabaseConfigured } from "@/lib/auth/session";
+import { getActiveMembership, getAuthContext, isPreviewMode } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { TrainersManager } from "@/modules/trainers/components/trainers-manager";
 import type { TrainerRecord } from "@/modules/trainers/schemas";
@@ -37,11 +37,11 @@ const PREVIEW_TRAINERS: TrainerRecord[] = [
 ];
 
 export default async function TrainersPage() {
-  let trainers: TrainerRecord[] = PREVIEW_TRAINERS;
+  let trainers: TrainerRecord[] = isPreviewMode() ? PREVIEW_TRAINERS : [];
 
-  if (isSupabaseConfigured()) {
+  if (!isPreviewMode()) {
     const ctx = await getAuthContext();
-    const activeGym = ctx?.memberships[0];
+    const activeGym = getActiveMembership(ctx);
     if (activeGym) {
       const supabase = await createSupabaseServerClient();
       const { data } = await supabase

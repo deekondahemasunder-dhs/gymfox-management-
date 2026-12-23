@@ -1,4 +1,4 @@
-import { getAuthContext, isSupabaseConfigured } from "@/lib/auth/session";
+import { getActiveMembership, getAuthContext, isPreviewMode, requireWorkspaceRole } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { CrmManager } from "@/modules/crm/components/crm-manager";
 import type { EnquiryRecord, EnquiryStage } from "@/modules/crm/schemas";
@@ -34,11 +34,12 @@ const PREVIEW_ENQUIRIES: EnquiryRecord[] = [
 ];
 
 export default async function CrmPage() {
-  let enquiries: EnquiryRecord[] = PREVIEW_ENQUIRIES;
+  await requireWorkspaceRole(["gym_owner", "branch_manager", "staff"]);
+  let enquiries: EnquiryRecord[] = isPreviewMode() ? PREVIEW_ENQUIRIES : [];
 
-  if (isSupabaseConfigured()) {
+  if (!isPreviewMode()) {
     const ctx = await getAuthContext();
-    const activeGym = ctx?.memberships[0];
+    const activeGym = getActiveMembership(ctx);
     if (activeGym) {
       const supabase = await createSupabaseServerClient();
       const { data } = await supabase

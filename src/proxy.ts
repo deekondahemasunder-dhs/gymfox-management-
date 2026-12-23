@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { isPreviewMode } from "@/lib/auth/preview";
 
 const PROTECTED_PREFIXES = [
   "/dashboard",
@@ -16,15 +17,25 @@ const PROTECTED_PREFIXES = [
   "/branches",
   "/assistant",
   "/settings",
+  "/notifications",
+  "/support",
   "/app",
   "/meru",
+  "/onboarding",
 ];
 
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const pathname = request.nextUrl.pathname;
+  const isProtected = PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
 
   if (!url || !anonKey) {
+    if (isProtected && !isPreviewMode()) {
+      return new NextResponse("GYMFOX workspace is unavailable.", { status: 503 });
+    }
     return NextResponse.next();
   }
 
@@ -55,11 +66,6 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const pathname = request.nextUrl.pathname;
-  const isProtected = PROTECTED_PREFIXES.some((prefix) =>
-    pathname.startsWith(prefix),
-  );
-
   if (isProtected && !user) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
@@ -72,6 +78,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icons/|manifest.webmanifest).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icons/|images/|manifest.webmanifest).*)",
   ],
 };

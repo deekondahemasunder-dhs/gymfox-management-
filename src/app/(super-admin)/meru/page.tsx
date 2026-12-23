@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { LoadingSkeleton } from "@/components/feedback/states";
-import { isSupabaseConfigured, requireAuth } from "@/lib/auth/session";
+import { isPreviewMode, requireAuth } from "@/lib/auth/session";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MeruConsole } from "@/modules/super-admin/components/meru-console";
 import type { TenantOverviewRecord } from "@/modules/super-admin/schemas";
 
@@ -42,19 +43,35 @@ const PREVIEW_TENANTS: TenantOverviewRecord[] = [
 ];
 
 async function MeruAuthGate() {
-  if (isSupabaseConfigured()) {
-    const ctx = await requireAuth();
-    if (!ctx.isSuperAdmin) {
-      redirect("/dashboard");
-    }
+  if (isPreviewMode()) {
+    return <MeruConsole initialTenants={PREVIEW_TENANTS} isDemoMode />;
   }
 
-  return (
-    <MeruConsole
-      initialTenants={PREVIEW_TENANTS}
-      isDemoMode={!isSupabaseConfigured()}
-    />
-  );
+  const ctx = await requireAuth();
+  if (!ctx.isSuperAdmin) redirect("/dashboard");
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.from("gyms")
+    .select("id, name, status, saas_plan, owner:profiles!gyms_owner_id_fkey(email), branches(city, is_default), members(count)")
+    .order("created_at", { ascending: false });
+  if (error) throw new Error("Could not load the MERU tenant directory.");
+
+  const tenants: TenantOverviewRecord[] = data.map((gym) => {
+    const owner = Array.isArray(gym.owner) ? gym.owner[0] : gym.owner;
+    const branch = gym.branches.find((location) => location.is_default) ?? gym.branches[0];
+    return {
+      id: gym.id,
+      gymName: gym.name,
+      status: gym.status,
+      planTier: gym.saas_plan,
+      ownerEmail: owner?.email ?? "",
+      city: branch?.city ?? "",
+      branchesCount: gym.branches.length,
+      membersCount: gym.members[0]?.count ?? 0,
+      mrr: null,
+    };
+  });
+  return <MeruConsole initialTenants={tenants} isDemoMode={false} />;
 }
 
 export default function MeruSuperAdminPage() {

@@ -42,9 +42,10 @@
 
 ## 4. Payment & Webhook Integrity (No Fake Confirmations)
 
-- **Server-Verified Only:** Online gateway payments (`razorpay`, `stripe`) remain `pending` until the `/api/webhooks/payments` endpoint validates the provider's cryptographic HMAC signature against the raw request body.
-- **Idempotency:** `payments.provider_payment_id` has a `UNIQUE` constraint so duplicate webhook retries cannot double-credit an invoice or extend a subscription twice.
-- **Manual Payments:** Staff-recorded cash/offline UPI payments are explicitly tagged `verified_via = 'manual_staff'` with `recorded_by = auth.uid()` and logged to `audit_logs`.
+- **Stripe Checkout:** The payment dialog opens a hosted card checkout when Stripe is configured. The server reserves the current invoice balance in minor units and binds the reservation to the provider's session ID. Use Stripe's API key and signing secret from the same standalone account and mode. Configure `checkout.session.completed` and `checkout.session.expired` on `/api/webhooks/payments`. Settlement uses the Stripe SDK's raw-body verification and requires a completed, paid session in the configured mode with the expected amount and currency. The initial currency allowlist is INR, USD, EUR, and GBP.
+- **Settlement and retries:** Manual settlement and Stripe event handling lock the invoice. A successful transaction records the payment, recalculates the invoice balance and status, and records the audit event. Manual attempts carry an idempotency ID. Stripe retries use the event ID and the unique provider payment ID. A verified capture requiring review is recorded in `stripe_payment_events` with an audit entry. Monitor `payment.stripe_review` before enabling collections.
+- **Operational review:** An open hosted checkout temporarily reserves the balance for online payment. Review outstanding captures, provider expirations, and any invoice with a ledger mismatch before issuing another payment request. Reconcile refunds and disputes externally until their lifecycle is implemented.
+- **Manual provenance:** Offline cash, UPI, card, and bank transfer entries use `verified_via = 'manual_staff'` and the signed-in actor ID.
 
 ---
 
@@ -80,3 +81,13 @@ Supabase Storage buckets are split by sensitivity:
 | WhatsApp spam / account ban | High | Enforce explicit member opt-in, template-only messaging, and per-tenant daily rate limits |
 | AI Assistant leaking PII or cross-tenant metrics | High | Parameterized RLS-scoped RPCs only; no raw SQL generation by LLM; aggregate before prompting |
 | Marketplace lead spam | Medium | Rate-limit public enquiry endpoint + honeypot/turnstile-ready validation |
+
+## 8. Tenant isolation and settlement rollout
+
+- Use the ordered migration history through `0011`. The legacy combined setup ends at `0008`.
+- Inventory legacy tenant and branch references before rollout. Migration `0010` adds scoped foreign keys as `NOT VALID` so existing rows are preserved and new writes are constrained. Reconcile old mismatches and validate those constraints in an approved database maintenance window.
+- Verify that each invoice's stored paid amount agrees with its verified payment ledger and that related payments use the invoice's gym and branch. A mismatch prevents new settlement until reviewed. Confirm the backfilled invoice currency against historical provider records if a gym's currency changed.
+- The app uses one deterministic active gym membership for workspace reads and writes. Staff, manager, and trainer memberships require an active branch. Review memberships that previously relied on a null branch before rollout.
+- For `gym-private`, owners retain gym-wide file access. Branch location must be the second path segment for staff access. Legacy paths remain owner-accessible while branch ownership is resolved.
+- An isolated local preview requires `GYMFOX_PREVIEW_MODE=1` under `next dev` with both public Supabase variables unset. Missing configuration in production returns an unavailable response for protected routes. Fixture-only operational pages require preview until their live reads are ready.
+- Before release, exercise the two-gym role and branch matrix, scoped Storage, tenant suspension, parallel and retried payments, late Stripe event delivery, and reconciliation in an approved staging environment.

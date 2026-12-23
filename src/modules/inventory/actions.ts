@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getAuthContext, isSupabaseConfigured } from "@/lib/auth/session";
+import { getActiveMembership, getAuthContext, isPreviewMode } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   calculateStockAfterMovement,
@@ -25,14 +25,12 @@ export async function createProductAction(
     };
   }
 
-  if (!isSupabaseConfigured()) {
+  if (isPreviewMode()) {
     return { ok: true };
   }
 
   const ctx = await getAuthContext();
-  const membership = ctx?.memberships.find((m) =>
-    ["gym_owner", "branch_manager", "staff"].includes(m.role),
-  );
+  const membership = getActiveMembership(ctx, ["gym_owner", "branch_manager", "staff"]);
   if (!ctx || !membership) {
     return { ok: false, message: "Insufficient permissions." };
   }
@@ -74,14 +72,12 @@ export async function adjustStockAction(
   delta: number,
   movementType: "sale" | "restock" | "adjustment",
 ): Promise<InventoryActionResult> {
-  if (!isSupabaseConfigured()) {
+  if (isPreviewMode()) {
     return { ok: true };
   }
 
   const ctx = await getAuthContext();
-  const membership = ctx?.memberships.find((m) =>
-    ["gym_owner", "branch_manager", "staff"].includes(m.role),
-  );
+  const membership = getActiveMembership(ctx, ["gym_owner", "branch_manager", "staff"]);
   if (!ctx || !membership) {
     return { ok: false, message: "Insufficient permissions." };
   }

@@ -1,6 +1,6 @@
 "use server";
 
-import { getAuthContext, isSupabaseConfigured } from "@/lib/auth/session";
+import { isPreviewMode } from "@/lib/auth/session";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import {
   assistantPromptSchema,
@@ -36,22 +36,11 @@ export async function askAssistantAction(
     };
   }
 
-  let metrics = PREVIEW_METRICS;
-  let rateKey = "ai:preview";
-
-  if (isSupabaseConfigured()) {
-    const ctx = await getAuthContext();
-    const activeGym = ctx?.memberships.find((m) =>
-      ["gym_owner", "branch_manager"].includes(m.role),
-    );
-    if (!ctx || !activeGym) {
-      return { ok: false, message: "Owner or manager permissions required." };
-    }
-    rateKey = `ai:${activeGym.gymId}:${ctx.userId}`;
-    metrics = { ...PREVIEW_METRICS, gymName: activeGym.gymName };
+  if (!isPreviewMode()) {
+    return { ok: false, message: "Live assistant metrics are unavailable." };
   }
 
-  const rl = checkRateLimit(rateKey, 20, 60_000);
+  const rl = checkRateLimit("ai:preview", 20, 60_000);
   if (!rl.allowed) {
     return {
       ok: false,
@@ -61,6 +50,6 @@ export async function askAssistantAction(
 
   return {
     ok: true,
-    insight: generateTenantInsight(parsed.data.prompt, metrics),
+    insight: generateTenantInsight(parsed.data.prompt, PREVIEW_METRICS),
   };
 }

@@ -1,7 +1,10 @@
+import { notFound } from "next/navigation";
+import { isPreviewMode } from "@/lib/auth/session";
 import { AssistantPanel } from "@/modules/ai-assistant/components/assistant-panel";
 import { generateTenantInsight } from "@/modules/ai-assistant/schemas";
 
 export default function AssistantPage() {
+  if (!isPreviewMode()) notFound();
   const initialInsight = generateTenantInsight("Summarize revenue vs last month", {
     gymName: "IronPeak Fitness Club",
     activeMembers: 487,

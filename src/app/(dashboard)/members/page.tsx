@@ -1,5 +1,10 @@
-import { getAuthContext, isSupabaseConfigured } from "@/lib/auth/session";
+import { Suspense } from "react";
+import { LoadingSkeleton } from "@/components/feedback/states";
+import { getActiveMembership, getAuthContext, isPreviewMode } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { businessDate } from "@/modules/attendance/history-filters";
+import { getEnrollmentBranchId } from "@/modules/members/enrollment-branch";
+import { connection } from "next/server";
 import { MembersManager } from "@/modules/members/components/members-manager";
 import type {
   MemberPaymentStatus,
@@ -55,38 +60,49 @@ const PREVIEW_MEMBERS: MemberRecord[] = [
 ];
 
 const PREVIEW_PLAN_OPTIONS = [
-  { id: "p-1", name: "Monthly", durationDays: 30 },
-  { id: "p-2", name: "Quarterly", durationDays: 90 },
-  { id: "p-3", name: "Half Yearly", durationDays: 180 },
-  { id: "p-4", name: "Yearly", durationDays: 365 },
+  { id: "p-1", name: "Monthly", durationDays: 30, price: 0, setupFee: 0 },
+  { id: "p-2", name: "Quarterly", durationDays: 90, price: 0, setupFee: 0 },
+  { id: "p-3", name: "Half Yearly", durationDays: 180, price: 0, setupFee: 0 },
+  { id: "p-4", name: "Yearly", durationDays: 365, price: 0, setupFee: 0 },
 ];
 
-export default async function MembersPage() {
-  let members: MemberRecord[] = PREVIEW_MEMBERS;
-  let planOptions = PREVIEW_PLAN_OPTIONS;
+async function MembersContent({ searchParams }: { searchParams: Promise<{ action?: string; view?: string }> }) {
+  await connection();
+  const params = await searchParams;
+  let members: MemberRecord[] = isPreviewMode() ? PREVIEW_MEMBERS : [];
+  let planOptions = isPreviewMode() ? PREVIEW_PLAN_OPTIONS : [];
+  let today = businessDate("UTC");
+  let currency = "INR";
+  let canEnroll = isPreviewMode();
 
-  if (isSupabaseConfigured()) {
+  if (!isPreviewMode()) {
     const ctx = await getAuthContext();
-    const activeGym = ctx?.memberships[0];
+    const activeGym = getActiveMembership(ctx);
     if (activeGym) {
+      canEnroll = ["gym_owner", "branch_manager", "staff"].includes(activeGym.role);
+      currency = activeGym.currency;
       const supabase = await createSupabaseServerClient();
+      const branchId = canEnroll ? await getEnrollmentBranchId(supabase, activeGym) : null;
       const [
         { data: memberRows },
         { data: planRows },
         { data: subRows },
         { data: invoiceRows },
+        { data: gymDetails },
       ] = await Promise.all([
         supabase
           .from("members")
-          .select("id, member_code, full_name, phone, email, status")
+          .select("id, member_code, full_name, phone, email, status, blood_group, address")
           .eq("gym_id", activeGym.gymId)
           .order("created_at", { ascending: false })
           .limit(100),
-        supabase
+        branchId ? supabase
           .from("membership_plans")
-          .select("id, name, duration_days")
+          .select("id, name, duration_days, price, setup_fee")
           .eq("gym_id", activeGym.gymId)
-          .eq("is_active", true),
+          .eq("is_active", true)
+          .or(`branch_id.is.null,branch_id.eq.${branchId}`)
+          .order("duration_days") : { data: [] },
         supabase
           .from("member_subscriptions")
           .select("member_id, end_date, membership_plans(name)")
@@ -94,10 +110,13 @@ export default async function MembersPage() {
           .order("end_date", { ascending: false }),
         supabase
           .from("invoices")
-          .select("member_id, status")
+          .select("id, member_id, status")
           .eq("gym_id", activeGym.gymId)
           .order("created_at", { ascending: false }),
+        supabase.from("gyms").select("timezone").eq("id", activeGym.gymId).single(),
       ]);
+
+      if (gymDetails?.timezone) today = businessDate(gymDetails.timezone);
 
       const subMap = new Map<string, { planName: string; endDate: string }>();
       for (const s of subRows ?? []) {
@@ -113,15 +132,15 @@ export default async function MembersPage() {
         }
       }
 
-      const payMap = new Map<string, MemberPaymentStatus>();
+      const payMap = new Map<string, { status: MemberPaymentStatus; invoiceId?: string }>();
       for (const inv of invoiceRows ?? []) {
         const mId = inv.member_id as string | null;
         if (mId && !payMap.has(mId)) {
           const st = inv.status as string;
-          payMap.set(
-            mId,
-            st === "paid" || st === "partial" || st === "unpaid" ? st : "none",
-          );
+          payMap.set(mId, {
+            status: st === "paid" || st === "partial" || st === "unpaid" ? st : "none",
+            invoiceId: st === "partial" || st === "unpaid" ? inv.id as string : undefined,
+          });
         }
       }
 
@@ -137,7 +156,10 @@ export default async function MembersPage() {
           planName: sub?.planName ?? "No Plan",
           endDate: sub?.endDate ?? "",
           status: row.status as MemberStatus,
-          paymentStatus: payMap.get(id) ?? "none",
+          paymentStatus: payMap.get(id)?.status ?? "none",
+          invoiceId: payMap.get(id)?.invoiceId,
+          bloodGroup: row.blood_group as string | null,
+          address: row.address as string | null,
         };
       });
 
@@ -145,11 +167,19 @@ export default async function MembersPage() {
         id: p.id as string,
         name: p.name as string,
         durationDays: Number(p.duration_days),
+        price: Number(p.price),
+        setupFee: Number(p.setup_fee),
       }));
     }
   }
 
   return (
-    <MembersManager initialMembers={members} planOptions={planOptions} />
+    <MembersManager key={params.action === "add" ? "add" : params.view === "renewals" ? "renewals" : "members"}
+      initialMembers={members} planOptions={planOptions} startAdd={canEnroll && params.action === "add"} canEnroll={canEnroll}
+      startRenewals={params.view === "renewals"} today={today} currency={currency} />
   );
+}
+
+export default function MembersPage({ searchParams }: { searchParams: Promise<{ action?: string; view?: string }> }) {
+  return <Suspense fallback={<LoadingSkeleton className="h-48 w-full" />}><MembersContent searchParams={searchParams} /></Suspense>;
 }

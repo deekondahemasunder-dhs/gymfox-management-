@@ -1,4 +1,4 @@
-import { getAuthContext, isSupabaseConfigured } from "@/lib/auth/session";
+import { getActiveMembership, getAuthContext, isPreviewMode, requireWorkspaceRole } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PlansManager } from "@/modules/plans/components/plans-manager";
 import type { MembershipPlanRecord } from "@/modules/plans/schemas";
@@ -47,12 +47,13 @@ const PREVIEW_PLANS: MembershipPlanRecord[] = [
 ];
 
 export default async function PlansPage() {
-  let plans: MembershipPlanRecord[] = PREVIEW_PLANS;
+  await requireWorkspaceRole(["gym_owner", "branch_manager", "staff"]);
+  let plans: MembershipPlanRecord[] = isPreviewMode() ? PREVIEW_PLANS : [];
   let currency = "INR";
 
-  if (isSupabaseConfigured()) {
+  if (!isPreviewMode()) {
     const ctx = await getAuthContext();
-    const activeGym = ctx?.memberships[0];
+    const activeGym = getActiveMembership(ctx);
     if (activeGym) {
       currency = activeGym.currency;
       const supabase = await createSupabaseServerClient();

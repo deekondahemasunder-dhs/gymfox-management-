@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./premium.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
@@ -14,6 +15,8 @@
   --primary-hover: #E85E00;
   --primary-foreground: #0B1220;
   --primary-tint: #FFF3EB;
+  --accent-text: #a63800;
+  --motion-fast: 160ms;
 
   /* Secondary / Sidebar */
   --secondary: #0B1220;
@@ -44,6 +47,7 @@
   --primary-hover: #FF7E24;
   --primary-foreground: #0B1220;
   --primary-tint: rgba(255, 106, 0, 0.16);
+  --accent-text: #ff9d5f;
 
   --secondary: #0B1220;
   --secondary-elevated: #162033;

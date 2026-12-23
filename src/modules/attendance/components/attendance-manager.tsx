@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   QrCode,
@@ -26,44 +28,89 @@ import {
 } from "@/modules/attendance/actions";
 import type { AttendanceLogRecord } from "@/modules/attendance/schemas";
 
+function MemberIdentity({ log }: { log: AttendanceLogRecord }) {
+  const [failedPhoto, setFailedPhoto] = useState<string>();
+  const initials = log.memberName.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
+  const photo = log.photoUrl;
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      {photo && photo !== failedPhoto ? (
+        <Image src={photo} width={32} height={32} unoptimized alt="" onError={() => setFailedPhoto(photo)}
+          className="h-8 w-8 shrink-0 rounded-full object-cover" />
+      ) : (
+        <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-muted text-xs font-semibold">
+          {initials || "?"}
+        </span>
+      )}
+      <span className="truncate font-semibold">{log.memberName}</span>
+    </div>
+  );
+}
+
 export function AttendanceManager({
   initialLogs,
+  initialCount,
+  timezone,
+  historyUnavailable,
+  isPreview,
 }: {
   initialLogs: AttendanceLogRecord[];
+  initialCount: number | null;
+  timezone: string;
+  historyUnavailable?: boolean;
+  isPreview: boolean;
 }) {
-  const [logs, setLogs] = useState<AttendanceLogRecord[]>(initialLogs);
+  const router = useRouter();
+  const [previewLogs, setPreviewLogs] = useState(initialLogs);
+  const logs = isPreview ? previewLogs : initialLogs;
+  const count = isPreview ? previewLogs.length : initialCount;
   const [codeOrToken, setCodeOrToken] = useState("");
   const [method, setMethod] = useState<"qr" | "rfid" | "manual">("qr");
+  const [reason, setReason] = useState("");
   const [result, setResult] = useState<CheckInActionResult | null>(null);
   const [isPending, startTransition] = useTransition();
+  const request = useRef<{ details: string; id: string } | null>(null);
 
   const submitCheckIn = (overrideCode?: string) => {
     const value = (overrideCode ?? codeOrToken).trim();
-    if (!value) return;
+    if (!value || isPending) return;
+    const details = JSON.stringify([value, method, reason.trim()]);
+    if (request.current?.details !== details) request.current = { details, id: crypto.randomUUID() };
+    const requestId = request.current.id;
 
     startTransition(async () => {
-      const res = await checkInMemberAction({
-        codeOrToken: value,
-        method,
-      });
+      let res: CheckInActionResult;
+      try {
+        res = await checkInMemberAction({ codeOrToken: value, method, requestId, reason });
+      } catch {
+        setResult({ allowed: false, message: "Could not confirm attendance. Retry the same request." });
+        return;
+      }
       setResult(res);
 
       if (res.allowed) {
-        setLogs((prev) => [
+        request.current = null;
+        if (!overrideCode) setCodeOrToken("");
+        if (!isPreview) {
+          router.refresh();
+          return;
+        }
+        const attendanceId = res.attendanceId ?? requestId;
+        setPreviewLogs((prev) => prev.some((log) => log.id === attendanceId) ? prev : [
           {
-            id: `att-${Date.now()}`,
+            id: attendanceId,
             memberCode: res.memberCode ?? value,
             memberName: res.memberName ?? "Member",
             method,
-            checkInAt: new Date().toLocaleTimeString("en-IN", {
+            checkInAt: (res.checkInAt ? new Date(res.checkInAt) : new Date()).toLocaleTimeString("en-IN", {
               hour: "2-digit",
               minute: "2-digit",
+              timeZone: timezone,
             }),
             memberStatus: "active",
           },
           ...prev,
         ]);
-        if (!overrideCode) setCodeOrToken("");
       }
     });
   };
@@ -81,7 +128,7 @@ export function AttendanceManager({
         </div>
         <Badge variant="success" className="w-fit gap-1.5 px-3 py-1">
           <UserCheck className="h-3.5 w-3.5" />
-          Today&apos;s Check-Ins: {logs.length}
+          Today&apos;s Check-Ins: {count ?? "Unavailable"}
         </Badge>
       </div>
 
@@ -129,8 +176,15 @@ export function AttendanceManager({
               </div>
             </div>
 
+            {method === "manual" && !isPreview ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="manual-reason">Reason for manual check-in</Label>
+                <Input id="manual-reason" value={reason} maxLength={250} onChange={(e) => setReason(e.target.value)} />
+              </div>
+            ) : null}
+
             <div className="flex flex-wrap items-center gap-2">
-              <Button
+              {isPreview ? <><Button
                 onClick={() => submitCheckIn()}
                 disabled={isPending || !codeOrToken.trim()}
               >
@@ -157,7 +211,7 @@ export function AttendanceManager({
                 }}
               >
                 Test Frozen (GF-1019)
-              </Button>
+              </Button></> : null}
             </div>
 
             {result ? (
@@ -195,45 +249,55 @@ export function AttendanceManager({
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col items-center text-center">
-            <div className="rounded-2xl bg-white p-3.5">
-              <svg
-                viewBox="0 0 100 100"
-                className="h-24 w-24"
-                aria-label="Sample Member QR Pass"
-              >
-                <rect width="100" height="100" fill="#FFFFFF" />
-                <rect x="8" y="8" width="24" height="24" fill="#0B1220" />
-                <rect x="13" y="13" width="14" height="14" fill="#FFFFFF" />
-                <rect x="17" y="17" width="6" height="6" fill="#FF6A00" />
-                <rect x="68" y="8" width="24" height="24" fill="#0B1220" />
-                <rect x="73" y="13" width="14" height="14" fill="#FFFFFF" />
-                <rect x="77" y="17" width="6" height="6" fill="#FF6A00" />
-                <rect x="8" y="68" width="24" height="24" fill="#0B1220" />
-                <rect x="13" y="73" width="14" height="14" fill="#FFFFFF" />
-                <rect x="17" y="77" width="6" height="6" fill="#FF6A00" />
-                <rect x="42" y="14" width="8" height="8" fill="#0B1220" />
-                <rect x="42" y="34" width="16" height="16" fill="#FF6A00" />
-                <rect x="68" y="42" width="10" height="10" fill="#0B1220" />
-                <rect x="42" y="68" width="12" height="12" fill="#0B1220" />
-                <rect x="64" y="68" width="18" height="8" fill="#0B1220" />
-                <rect x="74" y="82" width="12" height="10" fill="#FF6A00" />
-              </svg>
-            </div>
-            <p className="mt-3 text-xs font-medium text-slate-300">
-              Rotating HMAC-signed pass
-            </p>
-            <p className="mt-1 text-[11px] text-slate-400">
-              120s token TTL + 15m duplicate check-in protection
-            </p>
+            {isPreview ? (
+              <>
+                <div className="rounded-2xl bg-white p-3.5">
+                  <svg
+                    viewBox="0 0 100 100"
+                    className="h-24 w-24"
+                    aria-label="Sample Member QR Pass"
+                  >
+                    <rect width="100" height="100" fill="#FFFFFF" />
+                    <rect x="8" y="8" width="24" height="24" fill="#0B1220" />
+                    <rect x="13" y="13" width="14" height="14" fill="#FFFFFF" />
+                    <rect x="17" y="17" width="6" height="6" fill="#FF6A00" />
+                    <rect x="68" y="8" width="24" height="24" fill="#0B1220" />
+                    <rect x="73" y="13" width="14" height="14" fill="#FFFFFF" />
+                    <rect x="77" y="17" width="6" height="6" fill="#FF6A00" />
+                    <rect x="8" y="68" width="24" height="24" fill="#0B1220" />
+                    <rect x="13" y="73" width="14" height="14" fill="#FFFFFF" />
+                    <rect x="17" y="77" width="6" height="6" fill="#FF6A00" />
+                    <rect x="42" y="14" width="8" height="8" fill="#0B1220" />
+                    <rect x="42" y="34" width="16" height="16" fill="#FF6A00" />
+                    <rect x="68" y="42" width="10" height="10" fill="#0B1220" />
+                    <rect x="42" y="68" width="12" height="12" fill="#0B1220" />
+                    <rect x="64" y="68" width="18" height="8" fill="#0B1220" />
+                    <rect x="74" y="82" width="12" height="10" fill="#FF6A00" />
+                  </svg>
+                </div>
+                <p className="mt-3 text-xs font-medium text-slate-300">
+                  Rotating HMAC-signed pass
+                </p>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  120s token TTL + 15m duplicate check-in protection
+                </p>
+              </>
+            ) : (
+              <p className="text-xs font-medium text-slate-300">
+                Member passes are unavailable. Enter a member code to check in.
+              </p>
+            )}
           </CardContent>
         </Card>
       </div>
 
       {/* Attendance Log */}
-      {logs.length === 0 ? (
+      {historyUnavailable ? (
+        <p role="alert" className="text-sm">Attendance history is temporarily unavailable.</p>
+      ) : logs.length === 0 ? (
         <EmptyState
-          title="No check-ins recorded today"
-          description="Scan a member QR pass or enter a member code above to record attendance."
+          title="No check-ins in this view"
+          description="Try another branch, member search, or date range."
         />
       ) : (
         <>
@@ -241,19 +305,18 @@ export function AttendanceManager({
           <div className="space-y-2.5 lg:hidden">
             {logs.map((log) => (
               <Card key={log.id} className="flex items-center justify-between p-3.5">
-                <div>
-                  <p className="text-sm font-bold text-foreground">
-                    {log.memberName}
-                  </p>
+                <div className="min-w-0">
+                  <MemberIdentity log={log} />
                   <p className="font-mono text-xs text-muted-foreground">
                     {log.memberCode} • {log.method.toUpperCase()} • {log.checkInAt}
                   </p>
+                  {log.branchName ? <p className="text-xs text-muted-foreground">{log.branchName}</p> : null}
                 </div>
-                <Badge
+                {log.memberStatus ? <Badge
                   variant={log.memberStatus === "active" ? "success" : "warning"}
                 >
                   {log.memberStatus}
-                </Badge>
+                </Badge> : null}
               </Card>
             ))}
           </div>
@@ -261,7 +324,7 @@ export function AttendanceManager({
           {/* Desktop Data Table (>= lg) */}
           <Card className="hidden overflow-hidden lg:block">
             <CardHeader>
-              <CardTitle>Recent Check-Ins</CardTitle>
+              <CardTitle>Attendance history</CardTitle>
             </CardHeader>
             <DataTable>
               <DataTableHead>
@@ -269,6 +332,7 @@ export function AttendanceManager({
                   <th className="px-4 py-3">Member</th>
                   <th className="px-4 py-3">Code</th>
                   <th className="px-4 py-3">Method</th>
+                  <th className="px-4 py-3">Branch</th>
                   <th className="px-4 py-3">Time</th>
                   <th className="px-4 py-3">Status</th>
                 </tr>
@@ -276,24 +340,25 @@ export function AttendanceManager({
               <DataTableBody>
                 {logs.map((log) => (
                   <DataTableRow key={log.id}>
-                    <td className="px-4 py-3 font-semibold">{log.memberName}</td>
+                    <td className="px-4 py-3"><MemberIdentity log={log} /></td>
                     <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                       {log.memberCode}
                     </td>
                     <td className="px-4 py-3 text-xs font-medium uppercase">
                       {log.method}
                     </td>
+                    <td className="px-4 py-3 text-xs">{log.branchName ?? "—"}</td>
                     <td className="px-4 py-3 text-xs tabular-nums text-muted-foreground">
                       {log.checkInAt}
                     </td>
                     <td className="px-4 py-3">
-                      <Badge
+                      {log.memberStatus ? <Badge
                         variant={
                           log.memberStatus === "active" ? "success" : "warning"
                         }
                       >
                         {log.memberStatus}
-                      </Badge>
+                      </Badge> : "—"}
                     </td>
                   </DataTableRow>
                 ))}

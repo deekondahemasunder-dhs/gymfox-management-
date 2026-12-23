@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getAuthContext, isSupabaseConfigured } from "@/lib/auth/session";
+import { getActiveMembership, getAuthContext, isPreviewMode } from "@/lib/auth/session";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { dispatchWhatsAppSchema, type DispatchWhatsAppInput } from "./schemas";
@@ -31,14 +31,12 @@ export async function dispatchWhatsAppTemplateAction(
     };
   }
 
-  if (!isSupabaseConfigured()) {
+  if (isPreviewMode()) {
     return { ok: true, message: "Queued in local preview mode." };
   }
 
   const ctx = await getAuthContext();
-  const membership = ctx?.memberships.find((m) =>
-    ["gym_owner", "branch_manager", "staff"].includes(m.role),
-  );
+  const membership = getActiveMembership(ctx, ["gym_owner", "branch_manager", "staff"]);
   if (!ctx || !membership) {
     return { ok: false, message: "Insufficient permissions." };
   }
